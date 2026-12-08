@@ -12,7 +12,8 @@ through BGP or forward user traffic.
 [Documentation](https://www.wijnberg.net/docs/) ·
 [API documentation](https://www.wijnberg.net/api/) ·
 [Download](https://github.com/wijnberg-net/osprey/releases/latest) ·
-[Licensing](mailto:sales@wijnberg.net)
+[Licensing](mailto:sales@wijnberg.net) ·
+[Contact](#contact)
 
 ---
 
@@ -349,6 +350,18 @@ Shorter intervals provide more frequent observations at a higher collection cost
 The [documentation](https://www.wijnberg.net/docs/) covers installation, topology
 views, reports, simulation, administration and troubleshooting. Start there for
 router configuration requirements and guidance on interpreting collected data.
+
+---
+
+## Contact
+
+Osprey is built by Michel Wijnberg. Connect on
+[LinkedIn](https://www.linkedin.com/in/michel-wijnberg) to get in touch or to
+see who is behind the product.
+
+- **Licensing and commercial questions:** [sales@wijnberg.net](mailto:sales@wijnberg.net)
+- **Bug reports and feature requests:** [open an issue](https://github.com/wijnberg-net/osprey/issues/new/choose)
+- **Security reports:** see [SECURITY.md](SECURITY.md), never in a public issue
 
 ---
 
