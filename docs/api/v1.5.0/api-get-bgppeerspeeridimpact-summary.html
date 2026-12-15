@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BGP peer impact summary — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a></nav><h3 id="get-bgppeerspeeridimpact-summary">BGP peer impact summary <!-- topic: get-bgppeerspeeridimpact-summary --></h3><p><code>GET /bgp/peers/{peerID}/impact-summary</code></p>
+<p>Estimates the best paths lost when one BGP session fails. The peer picker and the peer-detail widget use this static RIB simulation. The <a href="api-analysis-admission.html#analysis-admission">analysis budget</a> applies to live and historical requests. Read-only keys cannot call this route, even with the analysis grant.</p>
+<p>The API reserves the estimated memory before loading best paths. A session that exceeds the request budget gets <code>422 ANALYSIS_TOO_LARGE</code> (field <code>peerID</code>). Capacity refusals return <code>429 ANALYSIS_BUSY</code> with <code>Retry-After</code>, shutdown returns <code>503 SERVER_SHUTTING_DOWN</code>, and the deadline returns <code>504 ANALYSIS_DEADLINE_EXCEEDED</code>. A detected disconnect before the response starts is recorded as 499 without a body.</p>
+<p><strong>Auth</strong>: all authenticated roles</p>
+<p><strong>Path params</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Param</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>peerID</code></td>
+<td>UUID</td>
+<td>Yes</td>
+<td>The BGP peer whose failure impact to assess</td>
+</tr>
+</tbody></table>
+<p><strong>Query params</strong>:</p>
+<ul>
+<li><code>at</code> (string, RFC 3339, optional) — Assess the blast radius as-of-<code>T</code> against the full-RIB history instead of live data. Requires a BMP target recording <code>history_mode=&quot;full&quot;</code> covering the peer&#39;s AS at <code>T</code>; if none exists, the response is a <code>200</code> with all counts <code>0</code> and a <code>notice</code>. If the peer had no recorded session at <code>T</code>, likewise <code>200</code> + <code>notice</code>.</li>
+</ul>
+<p><strong>Response</strong>: <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;prefix_count&quot;: 150000,
+  &quot;surviving_peer_count&quot;: 6,
+  &quot;unreachable_count&quot;: 12,
+  &quot;affected_router_count&quot;: 2,
+  &quot;routers&quot;: [
+    { &quot;device_id&quot;: &quot;uuid-a&quot;, &quot;device_hostname&quot;: &quot;gw1&quot;, &quot;affected_prefixes&quot;: 90000, &quot;unreachable_count&quot;: 3, &quot;originated_prefix_count&quot;: 3 },
+    { &quot;device_id&quot;: &quot;uuid-b&quot;, &quot;device_hostname&quot;: &quot;gw2&quot;, &quot;affected_prefixes&quot;: 60000, &quot;unreachable_count&quot;: 9, &quot;originated_prefix_count&quot;: 0 }
+  ],
+  &quot;copy_path_count&quot;: 60000,
+  &quot;other_router_path_count&quot;: 40,
+  &quot;ibgp_routers_path_count&quot;: 0,
+  &quot;path_elsewhere_count&quot;: 9,
+  &quot;paths_elsewhere&quot;: [
+    { &quot;device_id&quot;: &quot;uuid-c&quot;, &quot;device_hostname&quot;: &quot;gw3&quot;, &quot;peer_id&quot;: &quot;uuid-p&quot;, &quot;peer_ip&quot;: &quot;192.0.2.9&quot;, &quot;prefix_count&quot;: 9 }
+  ],
+  &quot;originated_prefix_count&quot;: 3,
+  &quot;ebgp_sessions_without_rib&quot;: 2
+}
+</code></pre>
+<ul>
+<li><code>prefix_count</code> — the best paths that are lost when this session fails (the blast radius being assessed): one for every router and prefix, less the prefixes a router originates itself. It is <code>bgp_shifts.summary.affected_prefixes</code> of the session&#39;s failure, so it counts the best paths on the session and the copies other routers of the AS hold of them, and for an iBGP session what both of its routers lose.</li>
+<li><code>surviving_peer_count</code> — number of distinct alternate peers that would absorb the shifted prefixes (one per best-path transition group after re-running selection without this peer).</li>
+<li><code>unreachable_count</code> — of those best paths, how many leave their router without an alternate path that reaches it.</li>
+<li><code>affected_router_count</code> (int), <code>routers[]</code>, <code>copy_path_count</code> (int), <code>paths_elsewhere[]</code> (optional) — Who is affected, under the names and with the meaning of <code>bgp_shifts.summary</code>.</li>
+<li><code>other_ends[]</code> (optional) — For an iBGP session: the row by which the router at its other end reports the same session, which fails with it (the rows of <code>bgp_shifts.summary.failed_peers</code> marked <code>other_end</code>).</li>
+<li><code>other_router_path_count</code>, <code>ibgp_routers_path_count</code>, <code>path_elsewhere_count</code>, <code>originated_prefix_count</code> (int), <code>ebgp_sessions_without_rib</code> (int, optional) — What the counts rest on, under the names and with the meaning of <code>bgp_shifts.summary</code> of <code>POST /simulation/evaluate</code> (<a href="api-simulation-engineering-mode.html#evaluate-simulation">Evaluate Simulation</a>, <strong>BGP shift evidence fields</strong>). <code>ebgp_sessions_without_rib</code> is present only when a live summary reports a prefix unreachable.</li>
+<li><code>notes</code> (array of strings, optional) — The caveats of the simulation (<code>bgp_shifts.summary.notes</code>). A session known from SNMP (BGP4-MIB) only has no RIB visibility: its impact is not computed, the counts are <code>0</code>, and the note says so.</li>
+<li><code>notice</code> (string, optional) — Present only in historical mode when the assessment could not run (no full-RIB history at <code>T</code>, or no session at <code>T</code>).</li>
+</ul>
+<p><strong>Errors</strong>: <code>404</code> if the peer is not found (live mode only); <code>500</code> on store error.</p>
+</main></html>

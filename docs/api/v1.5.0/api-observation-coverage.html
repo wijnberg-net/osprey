@@ -1,0 +1,124 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Observation coverage — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a></nav><h2 id="observation-coverage">Observation coverage</h2><pre><code class="language-text">GET /api/v1/observations/coverage?area_id={uuid}&amp;at=2026-03-05T12:00:00Z
+GET /api/v1/observations/coverage?as_id={uuid}
+</code></pre>
+<p>All authenticated roles and restricted read-only keys can use this operation
+when <code>observations.coverage</code> is advertised. No analysis grant is needed.
+Choose exactly one current inventory UUID, either <code>area_id</code> for topology
+or <code>as_id</code> for BMP. The optional <code>at</code> is an RFC 3339 instant no later than
+now. Encode a plus in an offset as <code>%2B</code>. It defaults to the request time.
+This is a current inventory lookup with historical evidence. It does not
+reconstruct the configuration at that earlier time.</p>
+<p>For an AS only, optional <code>from</code> sets the RFC 3339 start of the ledger
+window. It must precede <code>at</code> by at most 24 hours and defaults to one hour
+before it. Invalid windows return 400 before any inventory reads.
+<code>area.oldest_event</code>, <code>area.oldest_snapshot</code> and <code>as.oldest_peer_interval</code>
+give the earliest timestamps still stored in that scope, or null for an
+empty history. They can postdate <code>at</code>. Peer intervals say nothing about
+the oldest available prefix or best path.</p>
+<p>The JSON response has <code>observed_at</code> (request start), <code>at</code> (effective instant),
+<code>retention</code>, <code>limitations</code> and exactly one of <code>area</code> and <code>as</code>. Times are RFC 3339.</p>
+<p><code>limitations</code> is always an array of <code>{code, field, detail}</code>. Each entry marks
+a fact of the answer that does not establish what it might seem to: no
+current or enabled recorder or BMP target, no snapshot at or before <code>at</code>, a
+<code>stale_recorded: false</code> that retained events cannot support, no target with
+full RIB history, no peer in the ledger window, or a window that starts
+before retained peer history:</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>no_current_recorder</code></td>
+<td><code>current_recorders</code></td>
+<td>The area has no recorder now.</td>
+</tr>
+<tr>
+<td><code>no_enabled_recorder</code></td>
+<td><code>current_recorders</code></td>
+<td>None of its recorders is enabled.</td>
+</tr>
+<tr>
+<td><code>no_snapshot_at_or_before</code></td>
+<td><code>last_snapshot_at_or_before</code></td>
+<td>No stored snapshot at or before <code>at</code>.</td>
+</tr>
+<tr>
+<td><code>stale_state_unknown</code></td>
+<td><code>stale_recorded</code></td>
+<td>Retained events cannot establish that the area was not stale at <code>at</code>.</td>
+</tr>
+<tr>
+<td><code>no_current_bmp_target</code></td>
+<td><code>current_bmp_targets</code></td>
+<td>The AS has no BMP target now.</td>
+</tr>
+<tr>
+<td><code>no_enabled_bmp_target</code></td>
+<td><code>current_bmp_targets</code></td>
+<td>None of its targets is enabled.</td>
+</tr>
+<tr>
+<td><code>no_full_history_target</code></td>
+<td><code>current_bmp_targets</code></td>
+<td>No enabled target records full RIB history.</td>
+</tr>
+<tr>
+<td><code>no_peer_history_in_window</code></td>
+<td><code>recorded_peer_identities</code></td>
+<td>No peer in the ledger window; zero interruptions establish nothing.</td>
+</tr>
+<tr>
+<td><code>window_before_retained_peer_history</code></td>
+<td><code>window_start</code></td>
+<td>The window starts before retained peer history.</td>
+</tr>
+</tbody></table>
+<p>Treat an unknown code as a limitation. A client deciding whether recorders were observing must withhold
+that conclusion while any limitation names the fact it relies on.
+Responses use <code>Cache-Control: private, no-store</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Fields and interpretation</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>area</code></td>
+<td><code>area_id</code>, <code>current_recorders</code>, <code>last_snapshot_at_or_before</code> (timestamp or null if no snapshot remains at or before <code>at</code>), <code>stale_recorded</code> (boolean). A recorded stale event still applies until a recovery or a later snapshot; an <code>area_history_gap</code> event (Osprey could not store a changed graph of the area) applies until a later snapshot, whatever the recorder did. A false flag alone does not establish freshness. Stable topologies can go a long time without a new snapshot.</td>
+</tr>
+<tr>
+<td>Each recorder</td>
+<td><code>collector_id</code> (absent to a network-bound key for a recorder of another network), <code>role</code> (<code>home</code> or <code>covering</code>), <code>enabled</code>, <code>status</code>, <code>lsdb_truncated</code>, optional <code>verification_state</code> and <code>last_observed_at</code> (EIGRP context). Home recorders may also have <code>last_seen</code> and <code>last_data_at</code>. These fields describe current sources.</td>
+</tr>
+<tr>
+<td><code>as</code></td>
+<td><code>as_id</code>, <code>current_bmp_targets</code>, <code>window_start</code> (effective start) and the history summary below.</td>
+</tr>
+<tr>
+<td>Each BMP target</td>
+<td><code>target_id</code>, <code>enabled</code>, <code>state</code>, <code>rib_mode</code>, <code>history_mode</code>, <code>history_prefix_filter_configured</code> (boolean) and optional <code>last_connected</code>. Target settings apply now.</td>
+</tr>
+<tr>
+<td><code>retention</code></td>
+<td><code>events</code>, <code>snapshots</code> and <code>bgp_history</code> each contain <code>days</code> and <code>policy_cutoff</code>. The latter subtracts the configured days from <code>observed_at</code>, even on a historical request. Cleanup can be delayed or partition-based. This is a policy boundary, not the timestamp of the oldest row.</td>
+</tr>
+</tbody></table>
+<p>The AS summary uses the recorded blind-spot ledger for the window ending at
+<code>at</code>. It counts <code>recorded_peer_identities</code>, <code>peers_with_recorded_downtime</code>,
+<code>recorded_down_intervals</code>, <code>history_seeds</code> and <code>suppression_episodes</code>.
+<code>latest_down_interval</code> is null or an object with <code>from</code> and <code>to</code> clipped to
+that window. Intervals are counted per peer and can overlap. The interval
+with the latest end is shown, preferring the earliest start for a tie.
+The underlying ledger can omit sub-second outages. A seed marks a restart
+of recording. Neither zero gaps nor an empty source list proves uninterrupted
+observation. Use the analysis response to see which evidence it actually used.</p>
+<p><code>400 VALIDATION_ERROR</code> rejects malformed, repeated, empty or unknown parameters,
+a missing or conflicting scope, and invalid or future times. An unknown
+current area or AS returns <code>404</code>. A known scope without records returns
+<code>200</code> with empty lists and nullable times. A failed data read returns <code>500</code>.</p>
+</main></html>

@@ -1,0 +1,115 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Error Codes — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a></nav><h3 id="error-codes">Error Codes</h3><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>HTTP Status</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>BAD_REQUEST</code></td>
+<td>400</td>
+<td>Malformed JSON, invalid data</td>
+</tr>
+<tr>
+<td><code>VALIDATION_ERROR</code></td>
+<td>400</td>
+<td>Field value fails validation (e.g., exceeds max length, invalid format)</td>
+</tr>
+<tr>
+<td><code>VALIDATION_REQUIRED</code></td>
+<td>400</td>
+<td>Required field is missing or empty</td>
+</tr>
+<tr>
+<td><code>INVALID_PROTOCOL</code></td>
+<td>400</td>
+<td>A protocol instance names a protocol other than <code>ospfv2</code>, <code>ospfv3</code>, <code>isis</code>, <code>eigrp</code> or <code>bgp</code> (<code>field: &quot;protocol&quot;</code>)</td>
+</tr>
+<tr>
+<td><code>INVALID_AREA_TYPE</code></td>
+<td>400</td>
+<td>An area names a type other than <code>normal</code>, <code>stub</code>, <code>totally_stub</code>, <code>nssa</code>, <code>totally_nssa</code>, <code>level-1</code> or <code>level-2</code> (<code>field: &quot;area_type&quot;</code>)</td>
+</tr>
+<tr>
+<td><code>AUTH_REQUIRED</code></td>
+<td>401</td>
+<td>No token, invalid token, expired token, or wrong credentials</td>
+</tr>
+<tr>
+<td><code>AUTH_FORBIDDEN</code></td>
+<td>403</td>
+<td>Insufficient role or access denied to resource</td>
+</tr>
+<tr>
+<td><code>ANALYSIS_GRANT_REQUIRED</code></td>
+<td>403</td>
+<td>A read-only API key without the <a href="api-read-only-api-keys.html#analysis-grant">analysis grant</a> on an operation the grant admits, on an installation that offers the grant</td>
+</tr>
+<tr>
+<td><code>NETWORK_BINDING_UNSUPPORTED</code></td>
+<td>403</td>
+<td>A <a href="api-api-keys.html#network-bound-api-keys">network-bound key</a> on a read that cannot be confined to its networks</td>
+</tr>
+<tr>
+<td><code>NOT_FOUND</code></td>
+<td>404</td>
+<td>Resource or endpoint does not exist</td>
+</tr>
+<tr>
+<td><code>METHOD_NOT_ALLOWED</code></td>
+<td>405</td>
+<td>Endpoint does not accept this method; <code>Allow</code> lists supported methods</td>
+</tr>
+<tr>
+<td><code>CONFLICT_DUPLICATE</code></td>
+<td>409</td>
+<td>Duplicate key or constraint violation (e.g., duplicate name)</td>
+</tr>
+<tr>
+<td><code>SCENARIO_NOT_EVALUATED</code></td>
+<td>422</td>
+<td>A simulation request held mutations and none could be applied. The body also carries the <a href="api-simulation-engineering-mode.html#simulation-request-accounting">request accounting</a></td>
+</tr>
+<tr>
+<td><code>ANALYSIS_TOO_LARGE</code></td>
+<td>422</td>
+<td>The request is valid, but it exceeds a size bound of this analysis: the topology, the mutation count (<code>field: &quot;mutations&quot;</code>) or the estimated memory of the scope (<code>field</code>: the parameter that set the scope, such as <code>pi_id</code>, <code>area_id</code> or <code>area_ids</code>; see <a href="api-analysis-admission.html#analysis-admission">Analysis admission</a>). Refused before the work the bound protects</td>
+</tr>
+<tr>
+<td><code>UNPROCESSABLE_REQUEST</code></td>
+<td>422</td>
+<td>A well-formed request that cannot be carried out, where no more specific code applies</td>
+</tr>
+<tr>
+<td><code>RATE_LIMITED</code></td>
+<td>429</td>
+<td>Too many requests (includes a <code>Retry-After</code> header)</td>
+</tr>
+<tr>
+<td><code>ANALYSIS_BUSY</code></td>
+<td>429</td>
+<td>No analysis slot: the queue had no room or the wait ran out, or no memory for the analysis within the wait (<code>reason: &quot;memory_busy&quot;</code>). Includes <code>Retry-After</code>; see <a href="api-analysis-admission.html#analysis-admission">Analysis admission</a></td>
+</tr>
+<tr>
+<td><code>REQUEST_BODY_TOO_LARGE</code></td>
+<td>413</td>
+<td>The body of an analysis request exceeds its limit (see <a href="api-analysis-admission.html#analysis-admission">Analysis admission</a>)</td>
+</tr>
+<tr>
+<td><code>INTERNAL_ERROR</code></td>
+<td>500</td>
+<td>Unexpected database or server error</td>
+</tr>
+<tr>
+<td><code>SERVER_SHUTTING_DOWN</code></td>
+<td>503</td>
+<td>The server shut down before or during the analysis</td>
+</tr>
+<tr>
+<td><code>ANALYSIS_DEADLINE_EXCEEDED</code></td>
+<td>504</td>
+<td>The analysis ran past its deadline and was stopped</td>
+</tr>
+</tbody></table>
+</main></html>

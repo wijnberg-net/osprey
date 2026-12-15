@@ -1,0 +1,163 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>API Keys — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a></nav><h3 id="api-keys">API Keys</h3><p>Admin-only CRUD for API keys. API keys provide an alternative to JWT cookie authentication for programmatic access.</p>
+<h4 id="network-bound-api-keys">Network-bound API keys</h4><p>Advertised as <code>api_keys.network_binding</code>. A read-only key created with
+<code>network_ids</code> observes those networks only. Each route a read-only key reaches
+is either confined to the key&#39;s networks or refused to a bound key; nothing is
+answered across networks.</p>
+<table>
+<thead>
+<tr>
+<th>How the route is confined</th>
+<th>Routes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Holds no network data</td>
+<td><code>/capabilities</code></td>
+</tr>
+<tr>
+<td>Answers the key&#39;s networks only, counts included</td>
+<td><code>/networks</code>, <code>/hierarchy/tree</code></td>
+</tr>
+<tr>
+<td>A network in the path must be the key&#39;s</td>
+<td><code>/networks/{networkID}/mpls-tunnels</code>, <code>/l3vpn/vrfs</code>, <code>/l3vpns</code>, <code>/pseudowires</code>, <code>/vpws</code>, <code>/vpls</code>, <code>/evpn/instances</code>, <code>/evpn/segments</code></td>
+</tr>
+<tr>
+<td>The object in the path must belong to the key&#39;s networks only</td>
+<td><code>/mpls-tunnels/{id}</code>, <code>/l3vpn/vrfs/{id}</code>, <code>/pseudowires/{id}</code>, <code>/evpn/instances/{id}</code>, <code>/devices/{deviceID}</code>, <code>/devices/{deviceID}/interfaces</code>, <code>/links/{linkID}</code></td>
+</tr>
+<tr>
+<td>Exactly one scope, which must belong to the key&#39;s networks</td>
+<td><code>/devices</code>, <code>/links</code>, <code>/routes/inter-area</code>, <code>/routes/inter-area/summary</code>, <code>/routes/external</code>, <code>/routes/external/summary</code>, <code>/routes/asbr</code>, <code>/topology/snapshots/timeline</code>, <code>/topology/snapshots/stale-areas</code>, <code>/reports/change-summary</code>, <code>/reports/congestion</code> (one of <code>area_ids</code>, <code>area_id</code>, <code>pi_id</code>, <code>rd_id</code>, <code>network_id</code>); <code>/observations/coverage</code> (<code>area_id</code> or <code>as_id</code>); <code>/events</code> and <code>/events/feed</code> (<code>area_id</code>); <code>/bgp/summary</code> (<code>as_id</code>)</td>
+</tr>
+<tr>
+<td>Refused: <code>403</code> <code>NETWORK_BINDING_UNSUPPORTED</code></td>
+<td><code>/devices/{deviceID}/neighbors</code> (neighbours may be devices of another network), <code>/alerts</code>, <code>/alerts/{alertID}</code> (alerts and rules are not owned by one network), <code>/incidents</code>, <code>/incidents/{incidentID}</code> (an incident may correlate several networks), <code>/bgp/peers</code>, <code>/bgp/routes</code> (no scope; every AS), <code>/search</code> (every network)</td>
+</tr>
+<tr>
+<td>Not offered</td>
+<td>The <a href="api-read-only-api-keys.html#analysis-grant">analysis set</a>: a bound key cannot hold the analysis grant</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>Another network&#39;s object is not found.</strong> A network, object or scope of
+another network is answered <code>404 NOT_FOUND</code>, as one that does not exist, so a
+bound key cannot learn what other networks hold.</li>
+<li><strong>One scope.</strong> On a scoped route a bound key names exactly one of the route&#39;s
+scope parameters, once and not empty; none, two, a repeated one or one the
+route does not take is refused with <code>400 VALIDATION_ERROR</code> before the read.
+The value is read as the route reads it: <code>area_ids</code> is split on commas,
+each entry trimmed and empty entries dropped, and every area must be the
+key&#39;s; a value that is no UUID is refused with <code>400 VALIDATION_ERROR</code> and
+its field. A bound and an unbound key therefore answer every spelling of
+one scope alike.</li>
+<li><strong>What belongs to another network is withheld.</strong> A recorder that covers
+one of the key&#39;s areas from a home in another network, or from no known
+home, is reported with its state (status, verification, completeness) but
+without its ID, name and home area: in <code>/hierarchy/tree</code>,
+<code>/observations/coverage</code> (no <code>collector_id</code>) and the <code>collector_id</code> of an
+event in <code>/events</code> and the feed. <code>/events</code> answers a bound key the feed&#39;s
+fields: no <code>display_names</code> and no <code>incident_id</code>, which are not confined to
+its networks.</li>
+<li><strong>Following events.</strong> A bound key follows the feed of one of its areas and
+recovers from a resync as documented (<a href="api-topology-events-read.html#recovery-after-a-resync">Recovery after a
+resync</a>), reading the history from <code>/events</code> with
+the same <code>area_id</code>.</li>
+<li><strong>A device of several networks.</strong> A device that is a member of a network the
+key is not bound to, or has an area there, is not found on the device routes:
+its detail and interfaces span its networks. It still appears in the scoped
+device lists of the key&#39;s networks. A router ID is one device across the
+installation, so two tenants&#39; routers with one router ID are this case.</li>
+<li><strong>Deleting a network narrows its keys.</strong> The network leaves every key bound
+to it; a key left with none observes no network (only <code>/capabilities</code> and
+empty lists answer). No change widens a bound key; to change a key&#39;s
+networks, create a replacement and revoke the old key.</li>
+<li><strong>Several networks.</strong> A key may be bound to several networks; each route
+answers any of them.</li>
+<li><strong>Older servers.</strong> A server without the capability ignores <code>network_ids</code> and
+creates an unbound key: check <code>api_key.network_bound</code> and <code>network_ids</code> in
+the creation response, and delete a key that does not carry them. The key
+manager does this itself: it shows a new key only when the answer confirms
+the read-only restriction, the analysis grant as asked and exactly the
+chosen networks, and otherwise deletes the key again and says so. A server
+older than the binding answers <code>401</code> for a bound key.</li>
+</ul>
+<h4 id="create-api-key">Create API Key</h4><pre><code>POST /api/v1/api-keys
+</code></pre>
+<p><strong>Request body:</strong></p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;CI Pipeline&quot;,
+  &quot;role&quot;: &quot;operator&quot;,
+  &quot;read_only&quot;: true,
+  &quot;expires_at&quot;: &quot;2027-01-01T00:00:00Z&quot;
+}
+</code></pre>
+<p><strong>Validation:</strong></p>
+<ul>
+<li><code>name</code> is required</li>
+<li><code>role</code> must be <code>&quot;admin&quot;</code>, <code>&quot;engineer&quot;</code> or <code>&quot;operator&quot;</code> (required)</li>
+<li><code>read_only</code> is an optional boolean, default false for API compatibility; see <a href="api-read-only-api-keys.html#read-only-api-keys">Read-only API Keys</a> for the exact allowlist and version caveat. It is returned in creation and list responses.</li>
+<li><code>analysis</code> is an optional boolean, default false: the <a href="api-read-only-api-keys.html#analysis-grant">analysis grant</a> of a read-only key. <code>true</code> requires <code>read_only: true</code> and an installation that lists <code>api_keys.analysis_grant</code>; otherwise the request is refused with <code>400</code> and no key is created. It is returned in creation and list responses.</li>
+<li><code>network_ids</code> is an optional array of network UUIDs: present, it binds the key to those networks (<a href="api-api-keys.html#network-bound-api-keys">Network-bound API keys</a>). It requires <code>read_only: true</code>, excludes <code>analysis: true</code>, and must name at least one existing network; otherwise the request is refused with <code>400</code> (field <code>network_ids</code>) and no key is created. Only an absent field leaves a key unbound: <code>null</code>, a value that is no array, an empty array or an entry that is no network UUID is refused the same way. Creation and list responses carry <code>network_bound</code> and <code>network_ids</code> (<code>null</code> for an unbound key, the sorted IDs, or <code>[]</code> once all of a bound key&#39;s networks were deleted).</li>
+<li><code>expires_at</code> is optional (ISO 8601 timestamp); if omitted, the key does not expire</li>
+</ul>
+<p><strong>Response:</strong> <code>201 Created</code></p>
+<pre><code class="language-json">{
+  &quot;key&quot;: &quot;osprey_&lt;one-time-secret&gt;&quot;,
+  &quot;api_key&quot;: {
+    &quot;id&quot;: &quot;uuid&quot;,
+    &quot;user_id&quot;: &quot;uuid&quot;,
+    &quot;name&quot;: &quot;CI Pipeline&quot;,
+    &quot;role&quot;: &quot;operator&quot;,
+    &quot;read_only&quot;: true,
+    &quot;analysis&quot;: false,
+    &quot;network_bound&quot;: false,
+    &quot;network_ids&quot;: null,
+    &quot;key_prefix&quot;: &quot;osprey_a1b2c3d4&quot;,
+    &quot;is_active&quot;: true,
+    &quot;created_at&quot;: &quot;2026-02-17T12:00:00Z&quot;,
+    &quot;expires_at&quot;: &quot;2027-01-01T00:00:00Z&quot;
+  }
+}
+</code></pre>
+<p><strong>Important:</strong> The top-level <code>key</code> field is returned only in this response. It cannot be retrieved afterward. Clients must store it securely at creation time.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> — Missing name or invalid role; <code>analysis: true</code> without <code>read_only: true</code>, or on an installation that does not offer the analysis grant (<code>VALIDATION_ERROR</code>, field <code>analysis</code>); <code>network_ids</code> without <code>read_only: true</code>, with <code>analysis: true</code>, empty, or naming a value that is no network UUID or no existing network (<code>VALIDATION_ERROR</code>, field <code>network_ids</code>)</li>
+<li><code>403 Forbidden</code> — Non-admin user</li>
+</ul>
+<h4 id="list-api-keys">List API Keys</h4><pre><code>GET /api/v1/api-keys
+</code></pre>
+<p>List all API keys. The raw key is never included in list responses.</p>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;uuid&quot;,
+    &quot;name&quot;: &quot;CI Pipeline&quot;,
+    &quot;role&quot;: &quot;operator&quot;,
+    &quot;read_only&quot;: true,
+    &quot;analysis&quot;: false,
+    &quot;network_bound&quot;: false,
+    &quot;network_ids&quot;: null,
+    &quot;key_prefix&quot;: &quot;osprey_a1b2c3d4&quot;,
+    &quot;is_active&quot;: true,
+    &quot;created_at&quot;: &quot;2026-02-17T12:00:00Z&quot;,
+    &quot;last_used_at&quot;: &quot;2026-02-17T14:30:00Z&quot;,
+    &quot;expires_at&quot;: &quot;2027-01-01T00:00:00Z&quot;
+  }
+]
+</code></pre>
+<p><strong>Note:</strong> <code>last_used_at</code> is <code>null</code> if the key has never been used. <code>expires_at</code> is <code>null</code> if the key does not expire.</p>
+<h4 id="delete-api-key">Delete API Key</h4><pre><code>DELETE /api/v1/api-keys/{keyID}
+</code></pre>
+<p>Delete an API key. The key is immediately invalidated.</p>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{&quot;status&quot;:&quot;deleted&quot;}
+</code></pre>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>403 Forbidden</code> — Non-admin user</li>
+<li><code>404 Not Found</code> — API key does not exist</li>
+</ul>
+<hr>
+</main></html>

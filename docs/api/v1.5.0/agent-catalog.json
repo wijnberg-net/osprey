@@ -1,0 +1,2970 @@
+{
+ "catalog_version": 1,
+ "edition": "1.5.0",
+ "openapi": "openapi.json",
+ "authentication": "Send an API key in the X-API-Key header. A read-only key reaches observe operations; analyze operations also need the analysis grant (api_keys.analysis_grant) on the key.",
+ "reading": "Field names under decisive_fields are Schema.field; their description in openapi.json states what a value proves and what it does not. Branch on error.code, not on the message; an unknown code is handled by its HTTP status.",
+ "identifiers": {
+  "area_id": "The UUID of an area: an area id of getHierarchyTree, not its label such as 0.0.0.0.",
+  "pi_id": "The UUID of a protocol instance: a protocol_instances id of getHierarchyTree.",
+  "rd_id": "The UUID of a routing domain: a routing_domains id of getHierarchyTree.",
+  "network_id": "The UUID of a network: an id of listNetworks or getHierarchyTree.",
+  "as_id": "The UUID of an autonomous system: an autonomous_systems id of getHierarchyTree, not the AS number.",
+  "deviceID": "The UUID of a device: an id of listDevices.",
+  "device_id": "The UUID of a device: an id of listDevices.",
+  "selecting_device_id": "The UUID of a device: an id of listDevices.",
+  "source": "The UUID of a device: an id of listDevices.",
+  "destination": "The UUID of a device: an id of listDevices.",
+  "root": "The UUID of a device: an id of listDevices.",
+  "failed_node_id": "The UUID of a device: an id of listDevices.",
+  "linkID": "The UUID of a link: an id of listLinks.",
+  "failed_link_id": "The UUID of a link: an id of listLinks.",
+  "alertID": "The UUID of an alert: an id of listAlerts.",
+  "incidentID": "The UUID of an incident: an id of listIncidents.",
+  "rule_id": "The UUID of an alert rule: the rule_id of an alert of listAlerts.",
+  "entity_id": "The UUID of a device or link: an id of listDevices or listLinks.",
+  "target_id": "The UUID of a BMP target: the bmp_target_id of a peer of listBGPPeers.",
+  "area_ids": "Comma-separated area UUIDs: area ids of getHierarchyTree, not labels."
+ },
+ "error_codes": [
+  "ANALYSIS_BUSY",
+  "ANALYSIS_DEADLINE_EXCEEDED",
+  "ANALYSIS_GRANT_REQUIRED",
+  "ANALYSIS_TOO_LARGE",
+  "AUTH_FORBIDDEN",
+  "AUTH_REQUIRED",
+  "BAD_REQUEST",
+  "CONFLICT_DUPLICATE",
+  "INTERNAL_ERROR",
+  "INVALID_AREA_TYPE",
+  "INVALID_PROTOCOL",
+  "METHOD_NOT_ALLOWED",
+  "NETWORK_BINDING_UNSUPPORTED",
+  "NOT_FOUND",
+  "RATE_LIMITED",
+  "REQUEST_BODY_TOO_LARGE",
+  "SCENARIO_NOT_EVALUATED",
+  "SERVER_SHUTTING_DOWN",
+  "UNPROCESSABLE_REQUEST",
+  "VALIDATION_ERROR",
+  "VALIDATION_REQUIRED"
+ ],
+ "operations": [
+  {
+   "id": "getVersion",
+   "method": "GET",
+   "path": "/api/v1/version",
+   "summary": "Read the installed version",
+   "access": "public",
+   "network_binding": null,
+   "parameters": [],
+   "returns": "object",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "listNetworks",
+   "method": "GET",
+   "path": "/api/v1/networks",
+   "summary": "List networks",
+   "access": "observe",
+   "network_binding": "filtered",
+   "parameters": [
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 50
+    },
+    {
+     "name": "offset",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 0
+    }
+   ],
+   "returns": "{data: Network[], …}",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "listDevices",
+   "method": "GET",
+   "path": "/api/v1/devices",
+   "summary": "List devices in a scope",
+   "access": "observe",
+   "network_binding": "scope",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 100
+    },
+    {
+     "name": "offset",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 0
+    },
+    {
+     "name": "If-None-Match",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "returns": "{data: Device[], …}",
+   "statuses": [
+    200,
+    304,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "Device.is_collector",
+    "Device.last_seen"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "listLinks",
+   "method": "GET",
+   "path": "/api/v1/links",
+   "summary": "List links in a scope",
+   "access": "observe",
+   "network_binding": "scope",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 100
+    },
+    {
+     "name": "offset",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 0
+    },
+    {
+     "name": "If-None-Match",
+     "in": "header",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "returns": "{data: Link[], …}",
+   "statuses": [
+    200,
+    304,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "Link.last_seen"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "listEvents",
+   "method": "GET",
+   "path": "/api/v1/events",
+   "summary": "Read recorded topology events",
+   "access": "observe",
+   "network_binding": "scope",
+   "parameters": [
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 50
+    },
+    {
+     "name": "offset",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 0
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "name": "type",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "example": "link_cost_changed"
+    },
+    {
+     "name": "entity_type",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "example": "link"
+    },
+    {
+     "name": "entity_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "name": "router_id",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "include_related",
+     "in": "query",
+     "required": false,
+     "type": "boolean"
+    },
+    {
+     "name": "from",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time",
+     "example": "2026-01-01T12:00:00Z"
+    },
+    {
+     "name": "to",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time",
+     "example": "2026-01-02T12:00:00Z"
+    },
+    {
+     "name": "pagination",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "cursor"
+     ]
+    },
+    {
+     "name": "cursor",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "returns": "{events: TopologyEvent[], …} | EventCursorPage",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "EventCursorPage.next_cursor",
+    "TopologyEvent.event_type"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "listAlerts",
+   "method": "GET",
+   "path": "/api/v1/alerts",
+   "summary": "Read alerts",
+   "access": "observe",
+   "network_binding": "refused",
+   "parameters": [
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 50
+    },
+    {
+     "name": "offset",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 0
+    },
+    {
+     "name": "status",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "firing",
+      "resolved",
+      "acknowledged"
+     ],
+     "example": "firing"
+    },
+    {
+     "name": "severity",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "info",
+      "warning",
+      "critical"
+     ],
+     "example": "warning"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "name": "rule_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+    },
+    {
+     "name": "router_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "example": "192.0.2.1"
+    },
+    {
+     "name": "from",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time",
+     "example": "2026-01-01T12:00:00Z"
+    },
+    {
+     "name": "to",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time",
+     "example": "2026-01-02T12:00:00Z"
+    }
+   ],
+   "returns": "{alerts: AlertInstance[], …}",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getChangeSummary",
+   "method": "GET",
+   "path": "/api/v1/reports/change-summary",
+   "summary": "Summarize recorded changes",
+   "access": "observe",
+   "network_binding": "scope",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "period",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "example": "24h"
+    }
+   ],
+   "returns": "ChangeSummaryResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getCongestionReport",
+   "method": "GET",
+   "path": "/api/v1/reports/congestion",
+   "summary": "Find persistently congested interfaces",
+   "access": "observe",
+   "network_binding": "scope",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "threshold",
+     "in": "query",
+     "required": false,
+     "type": "number",
+     "example": "80"
+    },
+    {
+     "name": "period",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "example": "7d"
+    }
+   ],
+   "returns": "CongestionResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getHierarchyTree",
+   "method": "GET",
+   "path": "/api/v1/hierarchy/tree",
+   "summary": "Discover networks and area UUIDs",
+   "access": "observe",
+   "network_binding": "filtered",
+   "parameters": [],
+   "returns": "HierarchyTree",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "CollectorConfig.config"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getDevice",
+   "method": "GET",
+   "path": "/api/v1/devices/{deviceID}",
+   "summary": "Inspect a device",
+   "access": "observe",
+   "network_binding": "path",
+   "parameters": [
+    {
+     "name": "deviceID",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    }
+   ],
+   "returns": "Device",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "Device.is_collector",
+    "Device.last_seen"
+   ],
+   "next": [
+    "listDeviceInterfaces",
+    "getDeviceNeighbors",
+    "computeDeviceRIB",
+    "listBGPPeers"
+   ],
+   "has_example": true
+  },
+  {
+   "id": "listDeviceInterfaces",
+   "method": "GET",
+   "path": "/api/v1/devices/{deviceID}/interfaces",
+   "summary": "Inspect device interfaces",
+   "access": "observe",
+   "network_binding": "path",
+   "parameters": [
+    {
+     "name": "deviceID",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    }
+   ],
+   "returns": "array",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getLink",
+   "method": "GET",
+   "path": "/api/v1/links/{linkID}",
+   "summary": "Inspect a link and its endpoints",
+   "access": "observe",
+   "network_binding": "path",
+   "parameters": [
+    {
+     "name": "linkID",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    }
+   ],
+   "returns": "linkDetailResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [
+    "getDevice",
+    "getDevice",
+    "listEvents"
+   ],
+   "has_example": true
+  },
+  {
+   "id": "getAlert",
+   "method": "GET",
+   "path": "/api/v1/alerts/{alertID}",
+   "summary": "Inspect an alert",
+   "access": "observe",
+   "network_binding": "refused",
+   "parameters": [
+    {
+     "name": "alertID",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    }
+   ],
+   "returns": "AlertInstance",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "followEvents",
+   "method": "GET",
+   "path": "/api/v1/events/feed",
+   "summary": "Follow recorded topology events without loss",
+   "access": "observe",
+   "network_binding": "scope",
+   "parameters": [
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+     "name": "type",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "example": "link_cost_changed"
+    },
+    {
+     "name": "cursor",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "start",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "earliest",
+      "now"
+     ],
+     "example": "earliest"
+    },
+    {
+     "name": "wait",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 0
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer",
+     "example": 100
+    }
+   ],
+   "returns": "EventFeedPage",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "EventFeedPage.next_cursor",
+    "EventFeedPage.has_more",
+    "EventFeedPage.resync"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getCapabilities",
+   "method": "GET",
+   "path": "/api/v1/capabilities",
+   "summary": "Discover supported API features",
+   "access": "observe",
+   "network_binding": "global",
+   "parameters": [],
+   "returns": "capabilitiesResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "listIncidents",
+   "method": "GET",
+   "path": "/api/v1/incidents",
+   "summary": "Read correlated incidents",
+   "access": "observe",
+   "network_binding": "refused",
+   "parameters": [
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "status",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "active",
+      "acknowledged",
+      "resolved"
+     ]
+    },
+    {
+     "name": "from",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time"
+    },
+    {
+     "name": "to",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "name": "offset",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    }
+   ],
+   "returns": "{incidents: TopologyIncident[], …}",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "TopologyIncident.detail",
+    "TopologyIncident.events"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getIncident",
+   "method": "GET",
+   "path": "/api/v1/incidents/{incidentID}",
+   "summary": "Inspect a correlated incident",
+   "access": "observe",
+   "network_binding": "refused",
+   "parameters": [
+    {
+     "name": "incidentID",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "format": "uuid"
+    }
+   ],
+   "returns": "TopologyIncident",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "TopologyIncident.detail",
+    "TopologyIncident.events"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "listBGPPeers",
+   "method": "GET",
+   "path": "/api/v1/bgp/peers",
+   "summary": "Read observed BGP peer sessions",
+   "access": "observe",
+   "network_binding": "refused",
+   "parameters": [
+    {
+     "name": "device_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "as_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "target_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "state",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "peer_type",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "af",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "name": "offset",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "name": "at",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time"
+    }
+   ],
+   "returns": "{peers: BGPPeer[], …}",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "BGPPeer.prefixes_received"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "listBGPRoutes",
+   "method": "GET",
+   "path": "/api/v1/bgp/routes",
+   "summary": "Read BGP best-path observations",
+   "access": "observe",
+   "network_binding": "refused",
+   "parameters": [
+    {
+     "name": "as_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "prefix",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "match",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "device_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "selecting_device_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "next_hop",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "community",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "af",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "origin_as",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "name": "offset",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    },
+    {
+     "name": "at",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time"
+    }
+   ],
+   "returns": "{routes: BGPBestPath[], …}",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "BGPBestPath.selection_limitations"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getBGPSummary",
+   "method": "GET",
+   "path": "/api/v1/bgp/summary",
+   "summary": "Summarize current BGP observations",
+   "access": "observe",
+   "network_binding": "scope",
+   "parameters": [
+    {
+     "name": "as_id",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "format": "uuid"
+    }
+   ],
+   "returns": "BGPSummary",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "BGPSummary.peer_count",
+    "BGPSummary.peers_up",
+    "BGPSummary.peers_down",
+    "BGPSummary.prefixes_ipv4",
+    "BGPSummary.prefixes_ipv6"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getDeviceNeighbors",
+   "method": "GET",
+   "path": "/api/v1/devices/{deviceID}/neighbors",
+   "summary": "Inspect reconstructed device neighbors",
+   "access": "observe",
+   "network_binding": "refused",
+   "parameters": [
+    {
+     "name": "deviceID",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    }
+   ],
+   "returns": "NeighborTableResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "OSPFNeighborEntry.area_id"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getObservationCoverage",
+   "method": "GET",
+   "path": "/api/v1/observations/coverage",
+   "summary": "Read which sources observe a scope",
+   "access": "observe",
+   "network_binding": "scope",
+   "parameters": [
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "as_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "at",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time"
+    },
+    {
+     "name": "from",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time"
+    }
+   ],
+   "returns": "ObservationCoverage",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "ObservationCoverage.limitations",
+    "areaCoverage.oldest_event",
+    "areaCoverage.oldest_snapshot",
+    "areaCoverage.current_recorders",
+    "areaCoverage.last_snapshot_at_or_before",
+    "areaCoverage.stale_recorded",
+    "asCoverage.oldest_peer_interval",
+    "asCoverage.latest_down_interval",
+    "asCoverage.current_bmp_targets",
+    "asCoverage.window_start",
+    "asCoverage.recorded_peer_identities",
+    "asCoverage.peers_with_recorded_downtime",
+    "asCoverage.recorded_down_intervals",
+    "asCoverage.history_seeds",
+    "asCoverage.suppression_episodes",
+    "coveragePolicy.days",
+    "coveragePolicy.policy_cutoff",
+    "coverageRecorder.collector_id",
+    "coverageRecorder.role",
+    "coverageRecorder.status",
+    "coverageRecorder.lsdb_truncated"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "computePath",
+   "method": "GET",
+   "path": "/api/v1/topology/path",
+   "summary": "Compute the path between two devices or to a prefix",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a1000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "source",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "a3000000-0000-4000-8000-00000000000a"
+    },
+    {
+     "name": "destination",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a3000000-0000-4000-8000-00000000000d"
+    },
+    {
+     "name": "prefix",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "source_addr",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "dest_addr",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "protocol",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "af",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "ipv4",
+      "ipv6",
+      "clns"
+     ]
+    },
+    {
+     "name": "at",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time"
+    },
+    {
+     "name": "explain",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "true"
+     ]
+    }
+   ],
+   "returns": "PathResult",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [
+    "Advisory.code",
+    "Advisory.field",
+    "Advisory.detail",
+    "AreaSegment.area_id",
+    "AreaSegment.area_label",
+    "AreaSegment.start_hop",
+    "AreaSegment.end_hop",
+    "AreaSegment.cost",
+    "BasisItem.stale_recorded",
+    "BasisItem.id",
+    "BasisItem.snapshot_id",
+    "BasisItem.snapshot_time",
+    "EvidenceBasis.class",
+    "EvidenceBasis.read",
+    "EvidenceBasis.per",
+    "EvidenceBasis.items",
+    "ExternalRouteInfo.prefix",
+    "ExternalRouteInfo.metric_type",
+    "ExternalRouteInfo.metric",
+    "ExternalRouteInfo.adv_router",
+    "ExternalRouteInfo.fwd_addr",
+    "ExternalRouteInfo.tag",
+    "ExternalRouteInfo.is_nssa",
+    "ExternalRouteInfo.fwd_addr_status",
+    "ExternalRouteInfo.ecmp_fwd_addr_statuses",
+    "HistoryScope.mode",
+    "HistoryScope.requested_at",
+    "HistoryScope.answered_at",
+    "HistoryScope.coverage",
+    "HistoryScope.reason",
+    "HistoryScope.area_scope",
+    "HistoryScope.basis",
+    "HistoryScope.evidence",
+    "HopInterface.name",
+    "HopInterface.ip",
+    "HopInterface.speed",
+    "HopInterface.if_index",
+    "PathHop.device_id",
+    "PathHop.router_id",
+    "PathHop.hostname",
+    "PathHop.system_id",
+    "PathHop.nets",
+    "PathHop.link_id",
+    "PathHop.cost",
+    "PathHop.area_id",
+    "PathHop.area_label",
+    "PathHop.is_abr",
+    "PathHop.in_interface",
+    "PathHop.out_interface",
+    "PathHop.label",
+    "PathHop.ebgp_hop",
+    "PathHop.route_metric",
+    "PathHop.route_type",
+    "PathHop.ecmp_branches",
+    "PathHop.proven",
+    "PathInfo.hops",
+    "PathInfo.total_cost",
+    "PathInfo.route_type",
+    "PathInfo.area_segments",
+    "PathInfo.ecmp_paths",
+    "PathInfo.ecmp_count",
+    "PathInfo.external_route",
+    "PathInfo.explanation",
+    "PathInfo.caveat",
+    "PathInfo.domain_segments",
+    "PathInfo.path_model",
+    "PathInfo.model_note",
+    "PathInfo.terminated",
+    "PathInfo.traversed_cost",
+    "PathResult.selection_limitations",
+    "PathResult.forward_path",
+    "PathResult.reverse_path",
+    "PathResult.source_addr",
+    "PathResult.dest_addr",
+    "PathResult.protocol",
+    "PathResult.address_family",
+    "PathResult.sr_enabled",
+    "PathResult.domain_info",
+    "PathResult.path_kind",
+    "PathResult.source_view",
+    "PathResult.source_view_reverse",
+    "PathResult.resolved_dest_addr",
+    "PathResult.resolved_dest_kind",
+    "PathResult.matched_prefix",
+    "RouteStep.step",
+    "RouteStep.description",
+    "RouteStep.detail"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "computeRIB",
+   "method": "GET",
+   "path": "/api/v1/topology/rib",
+   "summary": "Compute the routing table of a device",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a1000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "device_id",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "a3000000-0000-4000-8000-00000000000a"
+    },
+    {
+     "name": "at",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time"
+    },
+    {
+     "name": "explain",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "true"
+     ]
+    }
+   ],
+   "returns": "RIBResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [
+    "BasisItem.stale_recorded",
+    "BasisItem.id",
+    "BasisItem.snapshot_id",
+    "BasisItem.snapshot_time",
+    "EvidenceBasis.class",
+    "EvidenceBasis.read",
+    "EvidenceBasis.per",
+    "EvidenceBasis.items",
+    "HistoryScope.mode",
+    "HistoryScope.requested_at",
+    "HistoryScope.answered_at",
+    "HistoryScope.coverage",
+    "HistoryScope.reason",
+    "HistoryScope.area_scope",
+    "HistoryScope.basis",
+    "HistoryScope.evidence",
+    "RIBRoute.prefix",
+    "RIBRoute.type",
+    "RIBRoute.metric",
+    "RIBRoute.next_hops",
+    "RIBRoute.via_area",
+    "RIBRoute.adv_router",
+    "RIBRoute.tag",
+    "RIBRoute.explanation",
+    "RouteStep.step",
+    "RouteStep.description",
+    "RouteStep.detail"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "computeDeviceRIB",
+   "method": "GET",
+   "path": "/api/v1/devices/{deviceID}/rib",
+   "summary": "Compute the routing table of a device across its areas",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "deviceID",
+     "in": "path",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "a3000000-0000-4000-8000-00000000000a"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "at",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time"
+    },
+    {
+     "name": "explain",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "true"
+     ]
+    }
+   ],
+   "returns": "RIBResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [
+    "BasisItem.stale_recorded",
+    "BasisItem.id",
+    "BasisItem.snapshot_id",
+    "BasisItem.snapshot_time",
+    "EvidenceBasis.class",
+    "EvidenceBasis.read",
+    "EvidenceBasis.per",
+    "EvidenceBasis.items",
+    "HistoryScope.mode",
+    "HistoryScope.requested_at",
+    "HistoryScope.answered_at",
+    "HistoryScope.coverage",
+    "HistoryScope.reason",
+    "HistoryScope.area_scope",
+    "HistoryScope.basis",
+    "HistoryScope.evidence",
+    "RIBRoute.prefix",
+    "RIBRoute.type",
+    "RIBRoute.metric",
+    "RIBRoute.next_hops",
+    "RIBRoute.via_area",
+    "RIBRoute.adv_router",
+    "RIBRoute.tag",
+    "RIBRoute.explanation",
+    "RouteStep.step",
+    "RouteStep.description",
+    "RouteStep.detail"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getSPFTree",
+   "method": "GET",
+   "path": "/api/v1/topology/spf-tree",
+   "summary": "Compute the shortest-path tree of a device in one area",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "a2000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "root",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "a3000000-0000-4000-8000-00000000000a"
+    },
+    {
+     "name": "at",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time"
+    }
+   ],
+   "returns": "SPFTreeResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [
+    "BasisItem.stale_recorded",
+    "BasisItem.id",
+    "BasisItem.snapshot_id",
+    "BasisItem.snapshot_time",
+    "EvidenceBasis.class",
+    "EvidenceBasis.read",
+    "EvidenceBasis.per",
+    "EvidenceBasis.items",
+    "HistoryScope.mode",
+    "HistoryScope.requested_at",
+    "HistoryScope.answered_at",
+    "HistoryScope.coverage",
+    "HistoryScope.reason",
+    "HistoryScope.area_scope",
+    "HistoryScope.basis",
+    "HistoryScope.evidence"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getLocalRepair",
+   "method": "GET",
+   "path": "/api/v1/topology/local-repair",
+   "summary": "Compute the repair path around a failed link or node",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "00000000-0000-4000-a000-000000000001"
+    },
+    {
+     "name": "source",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "00000000-0000-4000-8000-000000000000"
+    },
+    {
+     "name": "destination",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "format": "uuid",
+     "example": "00000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "failed_link_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "00000000-0000-4000-9000-000000000000"
+    },
+    {
+     "name": "failed_node_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "mtid",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "0"
+     ]
+    },
+    {
+     "name": "algorithm",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "enum": [
+      "0"
+     ]
+    }
+   ],
+   "returns": "LocalRepairResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "evaluateSimulation",
+   "method": "POST",
+   "path": "/api/v1/simulation/evaluate",
+   "summary": "Evaluate a scenario of failures and changes",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [],
+   "body": "EvaluateRequest",
+   "body_required": [
+    "pi_id",
+    "mutations"
+   ],
+   "returns": "EvaluateResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    413,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [
+    "Advisory.code",
+    "Advisory.field",
+    "Advisory.detail",
+    "AnalysisResult.analysis",
+    "AnalysisResult.status",
+    "AnalysisResult.reason",
+    "AnalysisResult.detail",
+    "BasisItem.stale_recorded",
+    "BasisItem.id",
+    "BasisItem.snapshot_id",
+    "BasisItem.snapshot_time",
+    "EvaluateResponse.skipped_mutations",
+    "EvaluateResponse.mutation_results",
+    "EvidenceBasis.class",
+    "EvidenceBasis.read",
+    "EvidenceBasis.per",
+    "EvidenceBasis.items",
+    "HistoryScope.mode",
+    "HistoryScope.requested_at",
+    "HistoryScope.answered_at",
+    "HistoryScope.coverage",
+    "HistoryScope.reason",
+    "HistoryScope.area_scope",
+    "HistoryScope.basis",
+    "HistoryScope.evidence",
+    "MutationResult.status",
+    "MutationResult.applied_to",
+    "MutationResult.reason",
+    "MutationResult.detail",
+    "MutationResult.links",
+    "MutationResult.members",
+    "ResultCount.found",
+    "ResultCount.returned",
+    "ResultCount.not_examined",
+    "ResultCount.complete",
+    "SimulationEvaluation.status",
+    "SimulationEvaluation.mutations_requested",
+    "SimulationEvaluation.mutations_applied",
+    "SimulationEvaluation.mutations_skipped"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "simulatePath",
+   "method": "POST",
+   "path": "/api/v1/simulation/path",
+   "summary": "Compute a path under a scenario",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [],
+   "body": "SimulationPathRequest",
+   "body_required": [
+    "source_id",
+    "dest_id"
+   ],
+   "returns": "SimulationPathResponse | PathResult",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    413,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [
+    "Advisory.code",
+    "Advisory.field",
+    "Advisory.detail",
+    "AreaSegment.area_id",
+    "AreaSegment.area_label",
+    "AreaSegment.start_hop",
+    "AreaSegment.end_hop",
+    "AreaSegment.cost",
+    "BasisItem.stale_recorded",
+    "BasisItem.id",
+    "BasisItem.snapshot_id",
+    "BasisItem.snapshot_time",
+    "EvidenceBasis.class",
+    "EvidenceBasis.read",
+    "EvidenceBasis.per",
+    "EvidenceBasis.items",
+    "ExternalRouteInfo.prefix",
+    "ExternalRouteInfo.metric_type",
+    "ExternalRouteInfo.metric",
+    "ExternalRouteInfo.adv_router",
+    "ExternalRouteInfo.fwd_addr",
+    "ExternalRouteInfo.tag",
+    "ExternalRouteInfo.is_nssa",
+    "ExternalRouteInfo.fwd_addr_status",
+    "ExternalRouteInfo.ecmp_fwd_addr_statuses",
+    "HistoryScope.mode",
+    "HistoryScope.requested_at",
+    "HistoryScope.answered_at",
+    "HistoryScope.coverage",
+    "HistoryScope.reason",
+    "HistoryScope.area_scope",
+    "HistoryScope.basis",
+    "HistoryScope.evidence",
+    "HopInterface.name",
+    "HopInterface.ip",
+    "HopInterface.speed",
+    "HopInterface.if_index",
+    "MutationResult.status",
+    "MutationResult.applied_to",
+    "MutationResult.reason",
+    "MutationResult.detail",
+    "MutationResult.links",
+    "MutationResult.members",
+    "PathHop.device_id",
+    "PathHop.router_id",
+    "PathHop.hostname",
+    "PathHop.system_id",
+    "PathHop.nets",
+    "PathHop.link_id",
+    "PathHop.cost",
+    "PathHop.area_id",
+    "PathHop.area_label",
+    "PathHop.is_abr",
+    "PathHop.in_interface",
+    "PathHop.out_interface",
+    "PathHop.label",
+    "PathHop.ebgp_hop",
+    "PathHop.route_metric",
+    "PathHop.route_type",
+    "PathHop.ecmp_branches",
+    "PathHop.proven",
+    "PathInfo.hops",
+    "PathInfo.total_cost",
+    "PathInfo.route_type",
+    "PathInfo.area_segments",
+    "PathInfo.ecmp_paths",
+    "PathInfo.ecmp_count",
+    "PathInfo.external_route",
+    "PathInfo.explanation",
+    "PathInfo.caveat",
+    "PathInfo.domain_segments",
+    "PathInfo.path_model",
+    "PathInfo.model_note",
+    "PathInfo.terminated",
+    "PathInfo.traversed_cost",
+    "PathResult.selection_limitations",
+    "PathResult.forward_path",
+    "PathResult.reverse_path",
+    "PathResult.source_addr",
+    "PathResult.dest_addr",
+    "PathResult.protocol",
+    "PathResult.address_family",
+    "PathResult.sr_enabled",
+    "PathResult.domain_info",
+    "PathResult.path_kind",
+    "PathResult.source_view",
+    "PathResult.source_view_reverse",
+    "PathResult.resolved_dest_addr",
+    "PathResult.resolved_dest_kind",
+    "PathResult.matched_prefix",
+    "RouteStep.step",
+    "RouteStep.description",
+    "RouteStep.detail",
+    "SimulationEvaluation.status",
+    "SimulationEvaluation.mutations_requested",
+    "SimulationEvaluation.mutations_applied",
+    "SimulationEvaluation.mutations_skipped",
+    "SimulationPathResponse.mutation_results",
+    "SimulationPathResponse.skipped_mutations"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "assessFailures",
+   "method": "POST",
+   "path": "/api/v1/simulation/failure-assessment",
+   "summary": "Assess every link, node or BGP session failure in turn",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [],
+   "body": "FailureAssessmentRequest",
+   "body_required": [
+    "pi_id",
+    "target"
+   ],
+   "returns": "FailureAssessmentResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    413,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [
+    "Advisory.code",
+    "Advisory.field",
+    "Advisory.detail",
+    "BasisItem.stale_recorded",
+    "BasisItem.id",
+    "BasisItem.snapshot_id",
+    "BasisItem.snapshot_time",
+    "EvidenceBasis.class",
+    "EvidenceBasis.read",
+    "EvidenceBasis.per",
+    "EvidenceBasis.items",
+    "FailureAssessmentResponse.mutation_results",
+    "FailureAssessmentResponse.skipped_mutations",
+    "HistoryScope.mode",
+    "HistoryScope.requested_at",
+    "HistoryScope.answered_at",
+    "HistoryScope.coverage",
+    "HistoryScope.reason",
+    "HistoryScope.area_scope",
+    "HistoryScope.basis",
+    "HistoryScope.evidence",
+    "MutationResult.status",
+    "MutationResult.applied_to",
+    "MutationResult.reason",
+    "MutationResult.detail",
+    "MutationResult.links",
+    "MutationResult.members",
+    "ResultCount.found",
+    "ResultCount.returned",
+    "ResultCount.not_examined",
+    "ResultCount.complete",
+    "SimulationEvaluation.status",
+    "SimulationEvaluation.mutations_requested",
+    "SimulationEvaluation.mutations_applied",
+    "SimulationEvaluation.mutations_skipped"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "simulatePathBatch",
+   "method": "POST",
+   "path": "/api/v1/simulation/path-batch",
+   "summary": "Compute up to fifty paths under one scenario",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [],
+   "body": "PathBatchRequest",
+   "body_required": [
+    "paths"
+   ],
+   "returns": "SimulatePathBatchResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    413,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [
+    "Advisory.code",
+    "Advisory.field",
+    "Advisory.detail",
+    "AreaSegment.area_id",
+    "AreaSegment.area_label",
+    "AreaSegment.start_hop",
+    "AreaSegment.end_hop",
+    "AreaSegment.cost",
+    "BasisItem.stale_recorded",
+    "BasisItem.id",
+    "BasisItem.snapshot_id",
+    "BasisItem.snapshot_time",
+    "BatchItemCounts.answered",
+    "BatchItemCounts.refused",
+    "EvidenceBasis.class",
+    "EvidenceBasis.read",
+    "EvidenceBasis.per",
+    "EvidenceBasis.items",
+    "ExternalRouteInfo.prefix",
+    "ExternalRouteInfo.metric_type",
+    "ExternalRouteInfo.metric",
+    "ExternalRouteInfo.adv_router",
+    "ExternalRouteInfo.fwd_addr",
+    "ExternalRouteInfo.tag",
+    "ExternalRouteInfo.is_nssa",
+    "ExternalRouteInfo.fwd_addr_status",
+    "ExternalRouteInfo.ecmp_fwd_addr_statuses",
+    "HistoryScope.mode",
+    "HistoryScope.requested_at",
+    "HistoryScope.answered_at",
+    "HistoryScope.coverage",
+    "HistoryScope.reason",
+    "HistoryScope.area_scope",
+    "HistoryScope.basis",
+    "HistoryScope.evidence",
+    "HopInterface.name",
+    "HopInterface.ip",
+    "HopInterface.speed",
+    "HopInterface.if_index",
+    "MutationResult.status",
+    "MutationResult.applied_to",
+    "MutationResult.reason",
+    "MutationResult.detail",
+    "MutationResult.links",
+    "MutationResult.members",
+    "PathHop.device_id",
+    "PathHop.router_id",
+    "PathHop.hostname",
+    "PathHop.system_id",
+    "PathHop.nets",
+    "PathHop.link_id",
+    "PathHop.cost",
+    "PathHop.area_id",
+    "PathHop.area_label",
+    "PathHop.is_abr",
+    "PathHop.in_interface",
+    "PathHop.out_interface",
+    "PathHop.label",
+    "PathHop.ebgp_hop",
+    "PathHop.route_metric",
+    "PathHop.route_type",
+    "PathHop.ecmp_branches",
+    "PathHop.proven",
+    "PathInfo.hops",
+    "PathInfo.total_cost",
+    "PathInfo.route_type",
+    "PathInfo.area_segments",
+    "PathInfo.ecmp_paths",
+    "PathInfo.ecmp_count",
+    "PathInfo.external_route",
+    "PathInfo.explanation",
+    "PathInfo.caveat",
+    "PathInfo.domain_segments",
+    "PathInfo.path_model",
+    "PathInfo.model_note",
+    "PathInfo.terminated",
+    "PathInfo.traversed_cost",
+    "PathResult.selection_limitations",
+    "PathResult.forward_path",
+    "PathResult.reverse_path",
+    "PathResult.source_addr",
+    "PathResult.dest_addr",
+    "PathResult.protocol",
+    "PathResult.address_family",
+    "PathResult.sr_enabled",
+    "PathResult.domain_info",
+    "PathResult.path_kind",
+    "PathResult.source_view",
+    "PathResult.source_view_reverse",
+    "PathResult.resolved_dest_addr",
+    "PathResult.resolved_dest_kind",
+    "PathResult.matched_prefix",
+    "RouteStep.step",
+    "RouteStep.description",
+    "RouteStep.detail",
+    "SimulatePathBatchItemResult.index",
+    "SimulatePathBatchItemResult.status",
+    "SimulatePathBatchItemResult.result",
+    "SimulatePathBatchItemResult.refusal",
+    "SimulatePathBatchItemResult.reason",
+    "SimulatePathBatchItemResult.retry_after_seconds",
+    "SimulatePathBatchResponse.history_scope",
+    "SimulationEvaluation.status",
+    "SimulationEvaluation.mutations_requested",
+    "SimulationEvaluation.mutations_applied",
+    "SimulationEvaluation.mutations_skipped",
+    "SimulationPathResponse.mutation_results",
+    "SimulationPathResponse.skipped_mutations",
+    "errorBody.code",
+    "errorDetail.code"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "evaluateSimulationBatch",
+   "method": "POST",
+   "path": "/api/v1/simulation/evaluate-batch",
+   "summary": "Evaluate up to ten scenarios on one topology",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [],
+   "body": "EvaluateBatchRequest",
+   "body_required": [
+    "pi_id",
+    "scenarios"
+   ],
+   "returns": "EvaluateSimulationBatchResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    413,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [
+    "Advisory.code",
+    "Advisory.field",
+    "Advisory.detail",
+    "AnalysisResult.analysis",
+    "AnalysisResult.status",
+    "AnalysisResult.reason",
+    "AnalysisResult.detail",
+    "BasisItem.stale_recorded",
+    "BasisItem.id",
+    "BasisItem.snapshot_id",
+    "BasisItem.snapshot_time",
+    "BatchItemCounts.answered",
+    "BatchItemCounts.refused",
+    "EvaluateResponse.skipped_mutations",
+    "EvaluateResponse.mutation_results",
+    "EvaluateSimulationBatchItemResult.index",
+    "EvaluateSimulationBatchItemResult.status",
+    "EvaluateSimulationBatchItemResult.result",
+    "EvaluateSimulationBatchItemResult.refusal",
+    "EvaluateSimulationBatchItemResult.reason",
+    "EvaluateSimulationBatchItemResult.retry_after_seconds",
+    "EvaluateSimulationBatchResponse.history_scope",
+    "EvidenceBasis.class",
+    "EvidenceBasis.read",
+    "EvidenceBasis.per",
+    "EvidenceBasis.items",
+    "HistoryScope.mode",
+    "HistoryScope.requested_at",
+    "HistoryScope.answered_at",
+    "HistoryScope.coverage",
+    "HistoryScope.reason",
+    "HistoryScope.area_scope",
+    "HistoryScope.basis",
+    "HistoryScope.evidence",
+    "MutationResult.status",
+    "MutationResult.applied_to",
+    "MutationResult.reason",
+    "MutationResult.detail",
+    "MutationResult.links",
+    "MutationResult.members",
+    "ResultCount.found",
+    "ResultCount.returned",
+    "ResultCount.not_examined",
+    "ResultCount.complete",
+    "SimulationEvaluation.status",
+    "SimulationEvaluation.mutations_requested",
+    "SimulationEvaluation.mutations_applied",
+    "SimulationEvaluation.mutations_skipped",
+    "errorBody.code",
+    "errorDetail.code"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getDependencyReport",
+   "method": "GET",
+   "path": "/api/v1/reports/dependencies",
+   "summary": "Report what the network depends on",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a1000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "as_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "window",
+     "in": "query",
+     "required": false,
+     "type": "integer"
+    }
+   ],
+   "returns": "DependencyReportResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [
+    "ResultCount.found",
+    "ResultCount.returned",
+    "ResultCount.not_examined",
+    "ResultCount.complete"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getDependencyImpact",
+   "method": "POST",
+   "path": "/api/v1/reports/dependency-impact",
+   "summary": "Detail one scenario of the dependency report",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [],
+   "body": "DependencyImpactRequest",
+   "body_required": [
+    "scenario_type",
+    "scenario_id"
+   ],
+   "returns": "DependencyImpactResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    413,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getTopologyDiff",
+   "method": "GET",
+   "path": "/api/v1/topology/diff",
+   "summary": "Compare the topology between two times",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a2000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "from",
+     "in": "query",
+     "required": true,
+     "type": "string",
+     "format": "date-time",
+     "example": "2025-01-14T10:00:00Z"
+    },
+    {
+     "name": "to",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "date-time",
+     "example": "2025-01-15T10:00:00Z"
+    }
+   ],
+   "returns": "TopologyDiffResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [
+    "BasisItem.stale_recorded",
+    "BasisItem.id",
+    "BasisItem.snapshot_id",
+    "BasisItem.snapshot_time",
+    "EvidenceBasis.class",
+    "EvidenceBasis.read",
+    "EvidenceBasis.per",
+    "EvidenceBasis.items",
+    "HistoryScope.mode",
+    "HistoryScope.requested_at",
+    "HistoryScope.answered_at",
+    "HistoryScope.coverage",
+    "HistoryScope.reason",
+    "HistoryScope.area_scope",
+    "HistoryScope.basis",
+    "HistoryScope.evidence"
+   ],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getIPConflicts",
+   "method": "GET",
+   "path": "/api/v1/diagnostics/ip-conflicts",
+   "summary": "Find duplicate router IDs, addresses and prefixes",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a1000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    }
+   ],
+   "returns": "IPConflictResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getSPOF",
+   "method": "GET",
+   "path": "/api/v1/diagnostics/spof",
+   "summary": "Find single points of failure",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a1000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    }
+   ],
+   "returns": "SPOFResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    422,
+    429,
+    500,
+    503,
+    504
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getStability",
+   "method": "GET",
+   "path": "/api/v1/diagnostics/stability",
+   "summary": "Find flapping links and unstable devices",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a1000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "period",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "example": "7d"
+    }
+   ],
+   "returns": "StabilityResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getTimerConsistency",
+   "method": "GET",
+   "path": "/api/v1/diagnostics/timer-consistency",
+   "summary": "Find timer and interface mismatches between neighbours",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a1000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    }
+   ],
+   "returns": "TimerConsistencyResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getBestPractices",
+   "method": "GET",
+   "path": "/api/v1/diagnostics/best-practices",
+   "summary": "Check the design against routing best practices",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a1000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    }
+   ],
+   "returns": "BestPracticesResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  },
+  {
+   "id": "getAsymmetricCosts",
+   "method": "GET",
+   "path": "/api/v1/diagnostics/asymmetric-costs",
+   "summary": "Find links with different costs in each direction",
+   "access": "analyze",
+   "network_binding": "not_offered",
+   "parameters": [
+    {
+     "name": "area_ids",
+     "in": "query",
+     "required": false,
+     "type": "string"
+    },
+    {
+     "name": "area_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "pi_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid",
+     "example": "a1000000-0000-4000-8000-000000000001"
+    },
+    {
+     "name": "rd_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    },
+    {
+     "name": "network_id",
+     "in": "query",
+     "required": false,
+     "type": "string",
+     "format": "uuid"
+    }
+   ],
+   "returns": "AsymmetricCostResponse",
+   "statuses": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    405,
+    429,
+    500
+   ],
+   "decisive_fields": [],
+   "next": [],
+   "has_example": true
+  }
+ ]
+}

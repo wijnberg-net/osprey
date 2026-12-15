@@ -1,0 +1,918 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Simulation (Engineering Mode) — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a></nav><h3 id="simulation-engineering-mode">Simulation (Engineering Mode)</h3><h4 id="get-simulation-bundle">Get Simulation Bundle</h4><pre><code>GET /api/v1/simulation/bundle?pi_id=&lt;uuid&gt;
+</code></pre>
+<p>Returns all topology and route data needed for client-side SPF simulation as a single JSON response. Contains Cytoscape elements (devices + links), inter-area routes, external routes, and ASBR entries for the specified protocol instance. The frontend uses this bundle to perform Dijkstra SPF without additional API calls.</p>
+<p><strong>Auth:</strong> Any authenticated user.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li><code>pi_id</code> (required) -- Protocol instance UUID</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;elements&quot;: [
+    { &quot;group&quot;: &quot;nodes&quot;, &quot;data&quot;: { &quot;id&quot;: &quot;...&quot;, &quot;router_id&quot;: &quot;10.0.0.1&quot;, ... } },
+    { &quot;group&quot;: &quot;edges&quot;, &quot;data&quot;: { &quot;id&quot;: &quot;...&quot;, &quot;source&quot;: &quot;...&quot;, &quot;target&quot;: &quot;...&quot;, &quot;cost_a_to_b&quot;: 10, ... } }
+  ],
+  &quot;inter_area_routes&quot;: [ ... ],
+  &quot;external_routes&quot;: [ ... ],
+  &quot;asbr_entries&quot;: [ ... ]
+}
+</code></pre>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Missing <code>pi_id</code> parameter</li>
+<li><code>500 Internal Server Error</code> -- A read failed, also a read of the interfaces of the edges. Before, a failed interface read answered <code>200</code> with a bundle whose edges named no port or address.</li>
+</ul>
+<hr>
+<h4 id="evaluate-simulation">Evaluate Simulation</h4><pre><code>POST /api/v1/simulation/evaluate
+</code></pre>
+<p>Applies a set of topology mutations (link failures, node failures, cost changes, hypothetical links) to the live topology, runs multi-area SPF on both baseline and mutated graphs, and returns structural analysis: isolated devices, path changes, single points of failure (Tarjan articulation points), affected links, and optional traffic redistribution estimates. Server-side computation ensures correct multi-area OSPF routing per RFC 2328. Cached Dijkstra results (<code>pathContext</code> with <code>sync.Map</code>) and pre-built per-area adjacency maps enable sub-second evaluation. Cross-PI link resolution via <code>resolveLinkDevicePairs</code> handles mixed OSPFv2/v3 edges from the frontend.</p>
+<p><strong>Auth:</strong> Any authenticated user.</p>
+<p><strong>Request body:</strong></p>
+<pre><code class="language-json">{
+  &quot;pi_id&quot;: &quot;uuid-protocol-instance&quot;,
+  &quot;mutations&quot;: [
+    { &quot;type&quot;: &quot;node_failure&quot;, &quot;device_id&quot;: &quot;uuid-device&quot; },
+    { &quot;type&quot;: &quot;link_failure&quot;, &quot;link_id&quot;: &quot;uuid-link&quot; },
+    { &quot;type&quot;: &quot;cost_change&quot;, &quot;link_id&quot;: &quot;uuid-link&quot;, &quot;direction&quot;: &quot;both&quot;, &quot;new_cost_forward&quot;: 100, &quot;new_cost_reverse&quot;: 100 },
+    { &quot;type&quot;: &quot;hypothetical_link&quot;, &quot;source_device_id&quot;: &quot;uuid-a&quot;, &quot;target_device_id&quot;: &quot;uuid-b&quot;, &quot;cost_forward&quot;: 50, &quot;cost_reverse&quot;: 50, &quot;area_id&quot;: &quot;uuid-area&quot; },
+    { &quot;type&quot;: &quot;hypothetical_node&quot;, &quot;device_id&quot;: &quot;hypnode-abc12345&quot;, &quot;display_name&quot;: &quot;NewRouter&quot; },
+    { &quot;type&quot;: &quot;srlg&quot;, &quot;srlg_id&quot;: &quot;uuid-srlg-group&quot; },
+    { &quot;type&quot;: &quot;peer_failure&quot;, &quot;peer_id&quot;: &quot;uuid-bgp-peer&quot; }
+  ],
+  &quot;compute&quot;: [&quot;traffic_estimate&quot;],
+  &quot;at&quot;: &quot;2026-03-10T14:30:00Z&quot;
+}
+</code></pre>
+<p><strong>Mutation types:</strong></p>
+<ul>
+<li><code>node_failure</code> — Remove device and all its links. Requires <code>device_id</code>. With <code>include_bgp</code> on, the BGP sessions the device hosts fail with it. They are read up to 1000 per device. The node failure does not fail the rest, although a <code>peer_failure</code> that names one does; <code>bgp_peer_failure</code> reports how many the store&#39;s total counts beyond the bound (<code>read_truncated</code>).</li>
+<li><code>link_failure</code> — Remove a specific link. Requires <code>link_id</code>.</li>
+<li><code>cost_change</code> — Change link cost. Requires <code>link_id</code>. Optional <code>direction</code> (<code>both</code>, <code>forward</code>, <code>reverse</code>), <code>new_cost_forward</code>, <code>new_cost_reverse</code>. At least one of the two new costs must be positive, or the request is refused with <code>400</code>.</li>
+<li><code>hypothetical_link</code> — Add a synthetic link between two devices, each an existing device or a <code>hypothetical_node</code> of the same request. Requires <code>source_device_id</code>, <code>target_device_id</code> and <code>area_id</code>. Optional <code>cost_forward</code>, <code>cost_reverse</code> and <code>capacity_mbps</code>. An endpoint that is neither, or one that a <code>node_failure</code> of the same request fails, leaves the link out; the mutation is then skipped with a reason.</li>
+<li><code>hypothetical_node</code> — Register a synthetic device in the topology. Requires <code>device_id</code>. Optional <code>display_name</code>. The node has no area membership until connected with <code>hypothetical_link</code> mutations. Processed before other mutations (two-pass ordering).</li>
+<li><code>srlg</code> — Expand a saved SRLG (Shared Risk Link Group) into individual <code>link_failure</code> mutations for all member links. Requires <code>srlg_id</code>. Server-side expansion; <code>mutation_results</code> names each member link and what became of it. An SRLG that does not exist or has no member links is skipped with a reason.</li>
+<li><code>peer_failure</code> — Simulate BGP peer failure. Requires <code>peer_id</code> (bgp_peer UUID). Finds all prefixes where the failed peer is the current best-path source, removes that peer&#39;s candidates, re-runs RFC 4271 best-path selection, and returns per-prefix shift details. iBGP peer failures set <code>is_approximation: true</code> (real iBGP reconvergence depends on route reflector topology). Response includes <code>bgp_shifts</code> object with <code>transitions</code> (count of prefixes that shifted), <code>unreachable_count</code>, <code>is_approximation</code>, and <code>shifts</code> array with per-prefix detail including <code>decision_step</code> explaining why the new best was selected. <code>failed_peers[]</code> entries carry <code>source</code> (&quot;bmp&quot;/&quot;snmp&quot;); <strong>SNMP-discovered sessions (BGP4-MIB) are excluded from the RIB math</strong> — they have no RIB visibility, so instead of a misleading &quot;0 affected prefixes&quot; the summary carries a <code>notes[]</code> entry (&quot;RIB impact cannot be computed&quot;) and <code>is_approximation: true</code>, and the <code>bgp_peer_failure</code> analysis reports <code>no_rib_visibility</code>: <code>not_evaluated</code> when every failed session lacks a RIB, <code>partially_evaluated</code> when some do. A session failed twice in one request — by a <code>node_failure</code> of its router and by a <code>peer_failure</code> — is simulated once; both mutations keep their own accounting entry. The RIB impact is computed within one AS scope, the scope of the failed sessions with RIB visibility, whatever order the store returns sessions in. When those sessions belong to more than one AS scope nothing is computed: <code>notes[]</code> says so and <code>bgp_peer_failure</code> reports <code>not_evaluated</code> with <code>mixed_as_scope</code>.</li>
+</ul>
+<p><strong>Optional fields:</strong></p>
+<ul>
+<li><p><code>at</code> (string, RFC 3339) — Evaluate against historical topology at the given timestamp instead of live topology. Enables combined time-travel + engineering mode. <strong>BGP effects at <code>T</code> require full-RIB history</strong>: when a BMP target recorded <code>history_mode=&quot;full&quot;</code> covering the scope at <code>T</code>, <code>peer_failure</code> and hot-potato are evaluated as-of-<code>T</code> against <code>bgp_rib_entry_history</code>; otherwise they are not evaluated — each <code>peer_failure</code> is reported as skipped in the <a href="api-simulation-engineering-mode.html#simulation-request-accounting">request accounting</a>, the two BGP analyses report <code>not_evaluated</code>, and a <code>notices</code> advisory explains that no full-RIB history exists at <code>T</code>. When nothing else in the request was applied, the answer is the <code>422</code> refusal. BGP-traffic projection is always omitted in time-travel mode (it layers on live traffic). A timestamp more than two seconds ahead of the server clock is a <code>400</code>. EIGRP failure filtering uses only primary/installed-ECMP evidence from the per-device snapshots covering <code>T</code>; a gap makes the direction opaque and never falls back to live state. Installations advertising <code>analysis.temporal_basis</code> state in <code>history_scope</code> which recorded state the answer used: the snapshot of every area in scope, and per class of evidence whether it is of the requested time. A traffic estimate at a time reports <code>traffic</code> as <code>live</code>: it puts today&#39;s load on the topology of that time. See <a href="api-topology-read.html#analysis-temporal-basis">The state an answer used</a>.</p>
+</li>
+<li><p><code>include_bgp</code> (bool, default <code>true</code>) — <code>false</code> leaves the BGP effects out: no hot-potato detection, no BGP sessions failed for a <code>node_failure</code>, no BGP traffic projection. A live <code>peer_failure</code> is still evaluated; with <code>at</code> it is skipped.</p>
+</li>
+<li><p><code>traffic_profile</code> (<code>current</code>, <code>average</code> or <code>peak</code>; default <code>current</code>) — The traffic volumes the traffic estimate starts from. Any other value is a <code>400</code>.</p>
+</li>
+</ul>
+<p><strong>Compute options</strong> (optional array, controls expensive analyses). <code>traffic_estimate</code> is the only value; any other value is a <code>400</code> with code <code>VALIDATION_ERROR</code> and <code>field: &quot;compute&quot;</code>, where it used to be ignored.</p>
+<ul>
+<li><code>traffic_estimate</code> — Include traffic redistribution estimation using the Tomogravity model (Zhang/Roughan 2003). Per-pair demand estimated as <code>V(i)·V(j)/V_total</code> (device volumes from SNMP interface utilization), calibrated against observed per-link loads. Differential path analysis: only links that change between baseline and mutated paths receive deltas. Results area-scoped to areas containing failures (with 0.5% utilization delta noise floor).</li>
+</ul>
+<p><strong>The paths a BGP re-selection chooses from.</strong> The two BGP analyses re-select a router&#39;s best path among different paths, each for its own reason, live and at a time <code>T</code> alike:</p>
+<ul>
+<li><code>bgp_peer_failure</code> chooses among every RIB entry of the prefix in the AS scope, on whichever router its session is, less those of the failed sessions. After a session fails, a path that another router held and did not advertise while the failed path was its best becomes available; among its own paths alone, a router would report a prefix unreachable that another exit still carries. Before, when sessions on more than one router failed for the same prefix, only the first router found them and the prefix of the others was reported <code>no_alternative</code>; and at a time <code>T</code> each router chose among its own paths only. Each router that lost its best path chooses from its own point of view:<ul>
+<li><strong>A session fails at both of its routers.</strong> An iBGP session of the AS scope is two rows where both of its routers report it. Whichever row a scenario names, the row of the router at the other end fails with it: the router that uses the session&#39;s peer address as the local address of an iBGP session back to the named router, in the same address family. That row is listed in <code>summary.failed_peers</code> with <code>other_end: true</code>, and what its router loses is reported with the rest. Where the other router reports the session through an SNMP walk only, the row fails and is listed, and <code>summary.notes</code> says that what that router loses cannot be computed; where Osprey records no session of the other router at all, a note says how many session ends that leaves out. The other end of an eBGP session is a router of another AS scope and is not part of the answer (see <em>What this assumes</em>). Before, a failure failed the rows it named, and the row of one router reported that router&#39;s prefixes only.</li>
+<li><strong>A router that fails takes its sessions down.</strong> A <code>node_failure</code> fails the sessions of the node, with their other ends, and the router is down: it selects nothing, so the best paths it held itself are counted in <code>summary.failed_router_prefix_count</code> and are not among the affected prefixes; no path it holds is an alternative; and a path another router holds with an iBGP address of the failed router as its next hop is lost with it. What the surviving routers lose is reported. Before, a node failure reported the failed router&#39;s own prefixes as unreachable and nothing for the routers that learned through it.</li>
+<li><strong>Every router that held the lost path loses it.</strong> A router whose best path is the iBGP-learned copy of a path that fails re-selects as well, and is reported with <code>old_path_lost_as: &quot;ibgp_copy&quot;</code> (counted in <code>summary.copy_path_count</code>); a best path received on a failed session has <code>&quot;failed_session&quot;</code>. A copy is recognised as under <em>No copy of a failed path</em> below. An iBGP-learned path is also lost where a failed iBGP session cuts its holder off from the router it comes from: that router is the one whose eBGP-learned best path has the same AS_PATH and the copy&#39;s next hop (or whose own iBGP address is the next hop, with next-hop-self), or, for an empty AS_PATH, the router that originates the prefix; the copy is lost when iBGP sessions connected the two before the failure and none does after it. A copy whose origin Osprey does not see stays. Before, only the router of the failed session was reported: the other routers of the AS kept, in the answer, a path that was withdrawn from them.</li>
+<li><strong>Its own eBGP path first.</strong> The path of another router reaches it over iBGP, so the router moves to a path of its own eBGP sessions (RFC 4271 §9.1.2.2 d) unless the other is preferred before that step: on LOCAL_PREF, the degree of preference of §9.1.1, or on AS_PATH length, ORIGIN or MED (§9.1.2.2 a to c). Before, the eBGP path of another router was compared as that router learned it, tied with the router&#39;s own and could win on router ID; the prefix was then reported to move to the other router.</li>
+<li><strong>No copy of a failed path.</strong> Every other router holds an iBGP-learned copy of the path that was a router&#39;s best, and the copy is withdrawn with it. An iBGP-learned entry is taken to be such a copy, and left out, when it has the AS_PATH of a path that a failed eBGP session held as its router&#39;s best, and as next hop either that path&#39;s own or a local address of the iBGP sessions of that path&#39;s router (what the router sends with next-hop-self). The same AS_PATH with another next hop is another router&#39;s path through the same neighbour AS, and stays. A failed path that was not its router&#39;s best was not advertised (RFC 4271 §9.1.3) and has no copy, so it is not matched: its router may keep another session with the same AS_PATH, and the copy of that path stays. It is matched only against an entry recorded with an Add-Path path identifier, since Add-Path (RFC 7911) lets a router advertise more than its best. Before, a copy was left out only when every session to its neighbour AS failed; otherwise it could win on the failed path&#39;s own attributes, and the prefix was reported to move to a path that no longer exists.</li>
+<li><strong>A path of another router needs a session to carry it.</strong> A path that another router learned from its own eBGP neighbour is an alternative only where an iBGP session brings it to the router that lost its path. The established iBGP sessions of the AS scope are read as their routers report them, from BMP and from an SNMP walk alike, up to 50000 (beyond that <code>summary.notes</code> says so). The router at the far end of a session is the one that uses the session&#39;s peer address as the local address of an iBGP session of its own. Such a path counts when a session between the two routers remains after the failure (<code>new_path_carrier: &quot;ibgp_session&quot;</code>), and also when the two are connected only through the sessions of other routers, as through a route reflector both have a session with (<code>&quot;ibgp_routers&quot;</code>): that those routers pass the path on is assumed. A session that fails takes both of its directions with it, by whichever router&#39;s row it was failed; a path learned over it is not an alternative either. A path another router itself learned over iBGP is not that router&#39;s to pass on (RFC 4271 §9.2): where the whole Adj-RIB-In of the router that lost its path is recorded (<code>rib_mode</code> <code>adj_rib_in_pre</code> or <code>adj_rib_in_post</code>) the router would hold its own copy if the path reached it, so only that copy counts; on a feed of its selected paths (<code>loc_rib</code>) the other router&#39;s copy is the one trace of the path, and it counts through other routers. What a router learned from the router that lost its path, or with that router as next hop, is never an alternative: no router gets its own advertisement back. Where no session is known to carry any path, the prefix is reported unreachable and the shift names the session elsewhere that holds one (<code>elsewhere_peer_id</code>, <code>elsewhere_peer_ip</code>). Before, every path of another router counted, whether or not a session could bring it.</li>
+<li><strong>A prefix the router originates stays.</strong> A router&#39;s own route is not in its recorded Adj-RIB-In, so on such a feed a learned path is inferred as its best, and the failure of that path&#39;s session reported the prefix as affected. A router is taken to originate a prefix when another router holds it learned over iBGP with an empty AS_PATH and the router&#39;s own iBGP address as next hop, while the failed path has an AS_PATH of its own or was learned from the router that holds that evidence (both originate it). A router advertises what it selected (RFC 4271 §9.1.3), so what it selected is not the failed path. Such a prefix is left out of <code>affected_prefixes</code> and <code>prefix_shifts</code> and counted in <code>originated_prefix_count</code>. It applies only where the router&#39;s whole Adj-RIB-In is recorded. Where the AS scope holds no such evidence, as in an AS without iBGP sessions, a neighbouring AS can show it: a router of another AS scope that Osprey records holds the prefix from the router, over an eBGP session between the two, with an AS_PATH of the router&#39;s AS number alone (once, or several times where the router prepends). A router advertises to an eBGP neighbour the path it selected (§9.1.3) with its own AS number added in front (§5.1.2), so what it selected has an empty AS_PATH and is not the failed path. This counts only where the router holds no path it could have advertised that way: none learned over iBGP with an empty AS_PATH, which another router of the AS originates, and none whose AS_PATH is private AS numbers only (RFC 6996), which a router configured to remove them advertises without them. The two rows of the eBGP session are matched by what each says of it (the local address of one is the peer address of the other, in one address family, each naming the other&#39;s AS number); a session that more than one row matches is left out, and so is a router that has an established session known from SNMP only in that address family, as what it received there is not recorded. That a router rewrites the AS_PATH of a received path in another way is not modelled.</li>
+<li><strong>A session is what it is at <code>T</code>.</strong> A failed session is matched to its RIB entries by device, peer address and address family. At a time <code>T</code> a session whose current row is gone has no ID; matched by ID, every entry of every such session counted as failed.</li>
+<li><strong>The answer says what it rests on.</strong> Each shift names the RIB its new path was found in (<code>new_path_rib</code>) and, for a path of another router, what carries it (<code>new_path_carrier</code>). The summary counts the prefixes that move to a path another router holds (<code>other_router_path_count</code>), those of them that arrive through other routers only (<code>ibgp_routers_path_count</code>), the unreachable prefixes with a path elsewhere that no known session carries (<code>path_elsewhere_count</code>), and the prefixes left out because the router originates them (<code>originated_prefix_count</code>). It names who is affected: the routers that lose a best path and what each loses (<code>routers</code>, <code>affected_router_count</code>), the lost best paths that were copies (<code>copy_path_count</code>), and the sessions that hold a path for the prefixes reported unreachable (<code>paths_elsewhere</code>). Each shift names its router (<code>device_id</code>, <code>device_hostname</code>). A prefix reported unreachable has no alternative among the paths Osprey sees to reach the router: when a live answer reports one, <code>ebgp_sessions_without_rib</code> says how many established eBGP sessions of the AS scope it sees no paths on. See <strong>BGP shift evidence fields</strong> below.</li>
+<li><strong>What this assumes.</strong> A path another router holds, with a session to carry it, is taken to reach the router once the failed path is withdrawn: iBGP policy between them may still keep it out. That routers between the two pass it on (<code>ibgp_routers</code>) is assumed wherever the sessions connect them: a full mesh whose direct session fails is connected through its other routers, which do not pass an iBGP-learned path on, and the prefix is still reported to move. The sessions known are those Osprey sees: where a router&#39;s iBGP sessions are not observed, a path it would receive is reported as held elsewhere (<code>path_elsewhere_count</code>), a false alarm that names where the path is rather than a move that is not known to happen. A far end that reports no iBGP session of its own is known by its address only, so a path of such a router has no session to it. <strong>An answer is about the AS scope of the failed sessions.</strong> The other end of an eBGP session is a router of another AS scope: what the routers of the neighbouring AS lose is not reported, and is asked by failing the session from that AS scope. A prefix reported unreachable has no alternative among the paths the routers hold now: a neighbouring AS that reaches the prefix through this one advertises no path today and may advertise one after the failure. <strong>Unreachable is a statement about BGP.</strong> Redistribution between BGP and an IGP is not modelled, so a prefix without a BGP path can still be routed where an IGP carries it. What the router at the other end of a failed iBGP session loses is known only where that router reports the session; where it does not and the session&#39;s own router fails as a whole, the routers that learn through that other end, such as the clients of a route reflector Osprey does not record, are not found for the prefixes the failed router originates, and <code>summary.notes</code> says so. The alternatives are the paths Osprey sees: a path on a session known from SNMP (BGP4-MIB) only is not among them, for a prefix that moves as for one reported unreachable. RFC 7911 reserves no path identifier, so an Add-Path copy recorded with identifier 0 is not told from a path received without Add-Path. The iBGP local addresses are the current ones also at a time <code>T</code>, because session history does not record them. Among the paths of other routers the order is unchanged: they are compared as their holders learned them, so an IGP distance from the selecting router does not decide between them. On a pre-policy feed the LOCAL_PREF a router&#39;s import policy sets on an eBGP path is not known, as for the best paths the application infers. At a time <code>T</code>, a path on a session that no longer exists is reported with its peer address and an empty <code>new_peer_id</code>, and the traffic of that failure is not projected.</li>
+</ul>
+</li>
+<li><code>hot_potato</code> chooses among the RIB entries the router itself holds for the prefix. It keeps its sessions, and its best path was selected from exactly those paths. Before, a live evaluation gave one router per prefix the entries of the whole AS scope, and the other routers that selected the same prefix none, so they reported no shift.</li>
+<li><code>hot_potato</code> re-selects the best paths of every router for which the mutations change the order of its IGP costs to any two BGP next-hop routers: one that was closer than another no longer is, a tie is made or a tie is broken. A router selects the best path of a prefix among the paths it holds for that prefix, so the order of any two next hops can decide a prefix. Before, only a router whose closest next hop of all changed was re-selected. A prefix that this closest next hop offers no path for was missed: with exits A, B and C at costs 10, 20 and 5, a mutation that raises A to 30 moves the prefixes with paths through A and B only from A to B, and no shift was reported. <code>hot_potato_shifts</code> is ordered by router, then by the exit left and the exit taken; before, its order differed between two identical requests. One entry groups every prefix of a router that moves between the same two exits, and its <code>old_peer_id</code> and <code>new_peer_id</code> are the sessions of the first of those prefixes in order; before, they were those of whichever prefix was read first, which differed between identical requests.</li>
+<li><code>hot_potato</code> compares every router of the scope, the BGP next-hop routers themselves too. An exit router chooses among the other exits for the prefixes it holds no path of its own for, and those move like any other router&#39;s. Before, the next-hop routers were never re-selected, so on a network whose routers with a recorded RIB are its exits, the analysis reported <code>evaluated</code> without having examined a best path. A prefix the exit router has a path of its own for stays there.</li>
+<li><code>hot_potato</code> treats a path whose next hop the mutations make unreachable as no candidate, as a router does (RFC 4271 section 9.1.2). Before, such a path only lost the comparison of IGP cost and could still win on local preference: no shift was reported for a prefix whose exit the router could no longer reach. A prefix with no other path has no exit left; that is not reported as a shift. A router that reaches no next hop after the mutations is not re-selected: it was cut off, which <code>isolated_devices</code> reports, and a router the scenario fails as a whole selects nothing.</li>
+<li><code>hot_potato</code> re-selects a router that can no longer reach a next hop it reached before, whatever the order of its costs. Before, only a changed order selected a router. A router whose lost next hop was its farthest already kept its order, since unreachable is farther still, and was not examined: with exits A (cost 20, preferred on local preference) and B (cost 10), a failure that isolates A reported no shift for it, while a router for which the order did change was reported for the same lost exit.</li>
+<li>An exit router that is cut off from every other exit keeps the paths of its own: the prefixes it sent to another exit are reported to fall back to its own path where it holds one (<code>new_exit_device</code> is the router itself). Before, it was left out as having no exit to move to.</li>
+</ul>
+<p><strong>Aborting a request.</strong> A client that closes the request before the answer is ready stops the evaluation on the server, as the application does when it replaces an evaluation. The path changes, the single points of failure, the traffic estimate and the hot-potato comparison check the request as they go: before each device pair, device or BGP prefix, and before each row while they build a list of pairs. So does the count of path lengths that sizes the traffic estimate before it runs, every 1024 devices or links. When such a check notices the abort, the evaluation ends without an answer, and the server&#39;s request log records the status <code>499</code>, nginx&#39;s code for a request its client closed. A database read that the abort breaks off can instead end the request as a failed read, recorded as <code>500</code> as before. A client that no longer needs an answer frees the server by aborting the request.</p>
+<p><strong>Size bounds.</strong> Each bound is checked before the work it protects; the values are configurable (see the deployment guide) and the defaults are given here.</p>
+<ul>
+<li><strong>Mutations.</strong> A request holds at most 1000 mutations, counted as sent and again as its <code>srlg</code> mutations are expanded into their member links. Above either, the answer is <code>422 ANALYSIS_TOO_LARGE</code> with <code>field: &quot;mutations&quot;</code>, before any mutation is applied; as sent, before anything is read. The same bound applies to <code>/simulation/path</code> and <code>/simulation/failure-assessment</code>.</li>
+<li><strong>Scope.</strong> An evaluation whose scope needs more memory than one request may hold before any analysis runs is refused with <code>422 ANALYSIS_TOO_LARGE</code>, <code>field: &quot;pi_id&quot;</code>.</li>
+<li><strong>Path changes and the traffic estimate.</strong> The server counts the device pairs of the path-change pass and estimates the memory of that pass and of the traffic estimate before either runs. A pass whose estimate does not fit what is left of the request&#39;s memory is not run: its analysis reports <code>not_evaluated</code> with <code>reason: &quot;analysis_too_large&quot;</code> and a <code>detail</code> that gives the counts, the evaluation is <code>partially_evaluated</code>, and the other analyses are answered as usual. The path changes are considered first, so a request that asks for the traffic estimate can lose that alone.</li>
+<li><strong>The BGP phase.</strong> After them the server sizes, from counts in the database, the parts of the BGP phase that can run, in this order: the failure of the failed sessions (<code>bgp_peer_failure</code>), the shortest-path trees of hot-potato detection (<code>hot_potato</code>), the BGP traffic projection (<code>bgp_traffic_projection</code>), and the best paths and RIB entries hot-potato detection re-selects. A part that does not fit what is left is not run and reads nothing it would hold: its analysis reports <code>not_evaluated</code> with <code>reason: &quot;analysis_too_large&quot;</code> and a <code>detail</code> that gives its counts, and the rest is answered. Hot-potato detection&#39;s re-selection gets what remains; when that is less than re-selecting every router of the scope would take, detection counts the routers for which two next hops changed order before it reads their best paths, and is left out if they do not fit. Hot-potato detection runs only when a mutation was applied to the IGP topology; without one its analysis reports <code>no_igp_mutation_applied</code>, as before.</li>
+<li><strong>Result lists.</strong> <code>path_changes</code> lists at most 1000 changes, and the four ID lists of the listed rows together at most 200 entries per row on average. When more paths changed, it lists those of most impact (a lost path, then a new one, then the largest cost difference), in the order of the pairs; <code>affected_links</code> still names the links of every change found. <code>bgp_shifts.prefix_shifts</code> lists at most 1000 prefixes, those left without a path first, then by prefix (address, then length) and by router; the order is the same on every request, so a cut list keeps the same prefixes (from 1.5.0; before, rows of equal rank came in the order the store returned them, which could change between requests). <code>result_counts</code> says how many were found and how many are listed.</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;isolated_devices&quot;: [
+    { &quot;device_id&quot;: &quot;uuid&quot;, &quot;router_id&quot;: &quot;10.0.0.5&quot;, &quot;hostname&quot;: &quot;edge-03&quot;, &quot;dns_name&quot;: &quot;edge-03.ams.example.com&quot;, &quot;label&quot;: &quot;edge-03&quot; }
+  ],
+  &quot;path_changes&quot;: [
+    {
+      &quot;source_device_id&quot;: &quot;uuid-src&quot;, &quot;dest_device_id&quot;: &quot;uuid-dst&quot;,
+      &quot;source_label&quot;: &quot;core-01&quot;, &quot;dest_label&quot;: &quot;edge-05&quot;,
+      &quot;before_cost&quot;: 20, &quot;after_cost&quot;: 30,
+      &quot;before_route_type&quot;: &quot;O&quot;, &quot;after_route_type&quot;: &quot;O IA&quot;,
+      &quot;before_hops&quot;: [&quot;10.0.0.1&quot;, &quot;10.0.0.2&quot;, &quot;10.0.0.3&quot;],
+      &quot;after_hops&quot;: [&quot;10.0.0.1&quot;, &quot;10.0.0.4&quot;, &quot;10.0.0.3&quot;],
+      &quot;before_link_ids&quot;: [&quot;uuid-l1&quot;, &quot;uuid-l2&quot;],
+      &quot;after_link_ids&quot;: [&quot;uuid-l3&quot;, &quot;uuid-l4&quot;]
+    }
+  ],
+  &quot;spofs&quot;: [
+    { &quot;device_id&quot;: &quot;uuid&quot;, &quot;router_id&quot;: &quot;10.0.0.2&quot;, &quot;hostname&quot;: &quot;abr-01&quot;, &quot;dns_name&quot;: &quot;abr-01.ams.example.com&quot;, &quot;label&quot;: &quot;abr-01&quot;, &quot;isolated_count&quot;: 3 }
+  ],
+  &quot;affected_links&quot;: [&quot;uuid-link-1&quot;, &quot;uuid-link-2&quot;],
+  &quot;traffic_shifts&quot;: [
+    {
+      &quot;link_id&quot;: &quot;uuid-link-3&quot;,
+      &quot;source_device_id&quot;: &quot;uuid-a&quot;, &quot;dest_device_id&quot;: &quot;uuid-b&quot;,
+      &quot;source_label&quot;: &quot;core-01&quot;, &quot;dest_label&quot;: &quot;core-02&quot;,
+      &quot;before_utilization_pct&quot;: 45.2, &quot;after_utilization_pct&quot;: 79.0,
+      &quot;delta_pct&quot;: 33.8,
+      &quot;before_bps&quot;: 4520000000, &quot;after_bps&quot;: 7900000000,
+      &quot;capacity_mbps&quot;: 10000,
+      &quot;congestion_risk&quot;: &quot;warning&quot;,
+      &quot;is_failed&quot;: false
+    },
+    {
+      &quot;link_id&quot;: &quot;uuid-link-1&quot;,
+      &quot;source_device_id&quot;: &quot;uuid-c&quot;, &quot;dest_device_id&quot;: &quot;uuid-d&quot;,
+      &quot;source_label&quot;: &quot;core-03&quot;, &quot;dest_label&quot;: &quot;core-04&quot;,
+      &quot;before_utilization_pct&quot;: 12.5, &quot;after_utilization_pct&quot;: 0,
+      &quot;delta_pct&quot;: -12.5,
+      &quot;before_bps&quot;: 1250000000, &quot;after_bps&quot;: 0,
+      &quot;capacity_mbps&quot;: 10000,
+      &quot;congestion_risk&quot;: &quot;ok&quot;,
+      &quot;is_failed&quot;: true
+    }
+  ],
+  &quot;compute_time_ms&quot;: 12.5
+}
+</code></pre>
+<p><strong>Response fields:</strong></p>
+<ul>
+<li><code>isolated_devices</code> — The failed routers of the scope, and every router outside the part of the network that remains with the mutations applied: <a href="api-simulation-engineering-mode.html#simulation-remaining-part">Which part of a split network remains</a>. In the order of their router IDs.</li>
+<li><code>affected_links</code> — The links on the paths of every path change found, in sorted order.</li>
+<li><code>isolated_devices[].label</code>, <code>spofs[].label</code> — Device display name resolved per the <code>display.device_name_mode</code> system setting. <code>dns_name</code> and <code>hostname</code> are also included as raw values.</li>
+<li><code>source_label</code>, <code>dest_label</code> — In <code>path_changes</code> and <code>traffic_shifts</code>, device display names resolved per the system setting.</li>
+<li>No convergence estimate is returned: Osprey cannot establish the actual failure-detection and convergence timing from the available observations, including whether BFD is running.</li>
+<li><code>evaluation</code>, <code>mutation_results</code>, <code>skipped_mutations</code> — The <a href="api-simulation-engineering-mode.html#simulation-request-accounting">request accounting</a>: what became of every mutation, and whether the result describes the whole scenario. <code>skipped_mutations</code> (<code>{ index, type, reason }</code> per skipped mutation, <code>index</code> being the position in the request) keeps its shape, and is left out when no mutation was skipped.</li>
+<li><code>analyses</code> (array) — On every <code>200</code>, the same seven entries in the same order, one per analysis: whether its result field can be relied on. See <a href="api-simulation-engineering-mode.html#simulation-analyses">Analyses</a> below.</li>
+<li><code>result_counts</code> (object) — Per bounded list, <code>path_changes</code> always and <code>bgp_prefix_shifts</code> when the BGP peer failure produced prefix shifts: <code>{ &quot;found&quot;: 5234, &quot;returned&quot;: 1000, &quot;not_examined&quot;: 0, &quot;complete&quot;: true }</code>. <code>found</code> counts the results of the examined part of the work, <code>returned</code> the rows the list holds, and <code>not_examined</code> the work items left out (device pairs of a path-change pass that was not run). When <code>complete</code> is <code>false</code>, <code>found</code> is a lower bound. A list whose <code>returned</code> is below <code>found</code> holds the results of most impact; a reader that counts changes takes <code>found</code>, not the length of the list.</li>
+<li><code>notices</code> (array of strings, optional) — Non-fatal advisories about the evaluation, e.g. that BGP effects were not evaluated because no full-RIB history exists at the requested time.</li>
+</ul>
+<p><strong>Traffic shift fields:</strong></p>
+<ul>
+<li><code>before_bps</code>, <code>after_bps</code> (float64) — Absolute traffic in bits per second before/after mutation.</li>
+<li><code>is_failed</code> (bool) — True for links that failed due to mutations. Failed links always have <code>after_bps: 0</code>.</li>
+<li><code>congestion_risk</code> — <code>ok</code> (&lt; 80%), <code>warning</code> (80-95%), <code>critical</code> (&gt;= 95%). Based on post-mutation utilization.</li>
+<li>Results are area-scoped: only links in areas containing failures are included. Shifts below 0.5% utilization delta are filtered.</li>
+</ul>
+<p><strong>BGP transition fields</strong> (in <code>bgp_shifts.summary.transitions[]</code>):</p>
+<ul>
+<li><code>new_peer_id</code> (string) — UUID of the surviving peer receiving redistributed prefixes.</li>
+<li><code>new_peer_ip</code> (string) — IP address of the surviving peer.</li>
+<li><code>new_peer_as</code> (int) — AS number of the surviving peer.</li>
+<li><code>prefix_count</code> (int) — Number of prefixes redistributed to this peer. <code>transitions[]</code> lists the peers that take most first, then by <code>new_peer_ip</code> (address order).</li>
+<li><code>mapping_method</code> (string) — Traffic data source for this peer: <code>&quot;exact&quot;</code> (SNMP interface match by IP), <code>&quot;subnet&quot;</code> (SNMP match by subnet containment), or <code>&quot;prefix_count_fallback&quot;</code> (estimated from prefix count ratios). Present when traffic projection is computed.</li>
+</ul>
+<p><strong>BGP shift evidence fields</strong> (in <code>bgp_shifts</code>):</p>
+<ul>
+<li><code>prefix_shifts[].new_path_rib</code> (string, optional) — In whose RIB the new path of the prefix was found. <code>&quot;own&quot;</code>: the router that lost its best path holds the new one itself, received on one of its own sessions. <code>&quot;other_router&quot;</code>: the new path is one another router of the AS scope holds, and <code>new_path_carrier</code> says what brings it to the router. Absent for a prefix without a new path (<code>is_unreachable</code>).</li>
+<li><code>prefix_shifts[].new_path_carrier</code> (string, optional) — Present with <code>new_path_rib: &quot;other_router&quot;</code>: what carries the path to the router that lost its own. <code>&quot;ibgp_session&quot;</code>: an established iBGP session between the two routers is known and does not fail in the scenario. <code>&quot;ibgp_routers&quot;</code>: no such session, but the iBGP sessions of other routers connect the two; that those routers pass the path on, as a route reflector does, is assumed.</li>
+<li><code>prefix_shifts[].elsewhere_peer_id</code>, <code>elsewhere_peer_ip</code> (string, optional) — Present on an unreachable prefix when another router holds a path for it that, with the failed sessions down, no iBGP session Osprey knows carries to the router: the session that holds the best such path. At a time <code>T</code>, <code>elsewhere_peer_id</code> is empty for a session that no longer exists.</li>
+<li><code>prefix_shifts[].device_id</code>, <code>device_hostname</code> (string, optional) — The router that loses its best path of the prefix and re-selects. A prefix that several routers lose has one shift for each. <code>device_hostname</code> is absent for a device without a hostname.</li>
+<li><code>prefix_shifts[].old_path_lost_as</code> (string, optional) — Why the old path is lost. <code>&quot;failed_session&quot;</code>: the router received it on a session that fails. <code>&quot;ibgp_copy&quot;</code>: the router held it over iBGP as the copy of a path the failure takes away at another router, or that can no longer reach it.</li>
+<li><code>prefix_shifts[].elsewhere_device_id</code> (string, optional) — With <code>elsewhere_peer_ip</code>: the router that holds that path.</li>
+<li><code>summary.failed_peers[]</code> — The sessions that fail: <code>peer_id</code>, <code>peer_ip</code>, <code>peer_as</code>, <code>peer_type</code>, <code>source</code>, and <code>device_id</code>, <code>device_hostname</code> (string, optional) for the router that reports the session. <code>other_end</code> (bool, optional) is <code>true</code> on a row the request did not name: the same iBGP session as the router at its other end reports it.</li>
+<li><code>summary.affected_prefixes</code> (int) — The best paths that are lost: one for every router and prefix, so a prefix that several routers lose counts once for each. It leaves out the prefixes a router originates itself (<code>originated_prefix_count</code>) and the best paths of a router that fails as a whole (<code>failed_router_prefix_count</code>). <code>unreachable_count</code> and the <code>prefix_count</code> of <code>transitions[]</code> count the same way.</li>
+<li><code>summary.copy_path_count</code> (int) — Of the affected prefixes, those with <code>old_path_lost_as: &quot;ibgp_copy&quot;</code>.</li>
+<li><code>summary.affected_router_count</code> (int), <code>summary.routers[]</code> — The number of routers that lose a best path, and per router <code>{ device_id, device_hostname, affected_prefixes, unreachable_count, originated_prefix_count }</code>: those that lose most first, followed by routers that lose none because they originate the prefixes themselves, and by <code>device_id</code> where those counts are equal, at most 200 rows. <code>affected_router_count</code> counts every router that loses one, also beyond that bound.</li>
+<li><code>summary.failed_router_prefix_count</code> (int) — The best paths the failed routers of a <code>node_failure</code> held themselves. A router that is down selects nothing, so they are not among the affected prefixes.</li>
+<li><code>summary.paths_elsewhere[]</code> (optional) — The sessions behind <code>path_elsewhere_count</code>: <code>{ device_id, device_hostname, peer_id, peer_ip, prefix_count }</code>, those that hold most first, then by <code>device_id</code> and <code>peer_ip</code>, at most 50. <code>peer_id</code> is empty at a time <code>T</code> for a session that no longer exists.</li>
+<li><code>summary.other_router_path_count</code> (int) — The affected prefixes whose <code>new_path_rib</code> is <code>&quot;other_router&quot;</code>. It counts every such prefix, also those beyond the bound of <code>prefix_shifts</code>.</li>
+<li><code>summary.ibgp_routers_path_count</code> (int) — Of those, the prefixes whose <code>new_path_carrier</code> is <code>&quot;ibgp_routers&quot;</code>.</li>
+<li><code>summary.path_elsewhere_count</code> (int) — The unreachable prefixes that carry <code>elsewhere_peer_ip</code>: a path exists on another router, without an iBGP session known to carry it once the failed sessions are down: either the session that carried it is among the failed ones, or none is known. Above zero, part of <code>unreachable_count</code> is absence of a session to carry a path, not absence of a path. At a time <code>T</code>, <code>summary.notes</code> adds that iBGP sessions known from SNMP only are not in session history.</li>
+<li><code>summary.originated_prefix_count</code> (int) — The prefixes left out of <code>affected_prefixes</code> because the router that held the failed path is taken to originate them and keeps its own route.</li>
+<li><code>summary.ebgp_sessions_without_rib</code> (int, optional) — Present when a live answer reports at least one prefix unreachable: the number of established eBGP sessions of the AS scope, not failed in the scenario, that are known from an SNMP (BGP4-MIB) walk only. Osprey sees no paths on such a session, so above zero <code>unreachable_count</code> counts prefixes without an alternative among the paths it sees, not prefixes known to have none. <code>0</code> says that no such session exists. Absent at a time <code>T</code>: such a session is never recorded in session history, so the number is not known, and <code>summary.notes</code> says so.</li>
+</ul>
+<h5 id="simulation-remaining-part">Which part of a split network remains <!-- topic: simulation-remaining-part --></h5><p>A failure can split a network into parts. Three operations say which routers a failure cuts off: <code>isolated_devices</code> of this operation and of the <a href="api-post-apiv1reportsdependency-impact.html#post-apiv1reportsdependency-impact">dependency impact</a>, and <code>unreachable_devices</code> of the <a href="api-simulation-engineering-mode.html#failure-assessment">failure assessment</a>. Each takes the largest part as the network that remains and reports the routers of the other parts.</p>
+<ul>
+<li><strong>The largest part.</strong> The part with the most routers. The dependency impact and the failure assessment count the routers that are connected, over all areas of the scope. This operation follows the area hierarchy: the main part is a connected part of the backbone (OSPF area 0.0.0.0, IS-IS level 2), the one with the most backbone routers, together with the routers of the other areas that are connected, inside their own area, to a router of that backbone part. Every other router is outside the main part.</li>
+<li><strong>Parts that are equally large.</strong> The part that holds the router with the lowest router ID remains. Router IDs are compared as the numbers they are, so <code>10.0.0.9</code> comes before <code>10.0.0.100</code>; an identifier that is no address comes after every address and is compared as text, and between two routers with the same router ID the device UUID decides. In this operation the rule also decides between backbone parts with as many backbone routers: the one that reaches the most routers is the main part, and between two that reach as many, the one that holds the lowest router ID. When that router lies in an area both reach, the lowest router ID among their backbone routers decides.</li>
+<li><strong>A scope without a backbone area.</strong> An OSPF instance none of whose areas is 0.0.0.0, or an IS-IS instance of level-1 areas, has no backbone for a router to be cut off from. This operation then judges each area by itself: the largest connected part of an area remains, and a router is isolated when it is in the largest part of none of its areas. A smaller area is not isolated for being smaller. Before, every router but one of such a scope was listed in <code>isolated_devices</code>, whatever the scenario.</li>
+<li><strong>What the rule says.</strong> It makes the answer the same on every request, and the same in the three operations wherever they see the same parts. It says nothing about the network: of two equal halves neither is the network that remains, the network is partitioned and each half has lost the other. A reader that needs both halves takes the routers listed and the routers of the scope that are not.</li>
+</ul>
+<p>Before, the order in which the server happened to walk its routers decided between equal parts: one request named one half isolated and the same request, sent again, the other.</p>
+<h5 id="simulation-analyses">Analyses <!-- topic: simulation-analyses --></h5><p>An evaluation is seven analyses over one mutated topology. Some can be absent from a result for a reason that has nothing to do with the network: not asked for, not applicable to this scenario, or not computable at this time. <code>analyses[]</code> separates those cases, so an empty result list can be read: <code>evaluated</code> with an empty list means that the analysis ran and found nothing.</p>
+<pre><code class="language-json">&quot;analyses&quot;: [
+  { &quot;analysis&quot;: &quot;igp_reachability&quot;, &quot;status&quot;: &quot;evaluated&quot; },
+  { &quot;analysis&quot;: &quot;path_changes&quot;, &quot;status&quot;: &quot;evaluated&quot; },
+  { &quot;analysis&quot;: &quot;spof&quot;, &quot;status&quot;: &quot;evaluated&quot; },
+  { &quot;analysis&quot;: &quot;traffic_estimate&quot;, &quot;status&quot;: &quot;not_applicable&quot;, &quot;reason&quot;: &quot;not_requested&quot;, &quot;detail&quot;: &quot;traffic_estimate is not in compute&quot; },
+  { &quot;analysis&quot;: &quot;bgp_peer_failure&quot;, &quot;status&quot;: &quot;not_evaluated&quot;, &quot;reason&quot;: &quot;bgp_history_unavailable&quot;, &quot;detail&quot;: &quot;no full-RIB history (history_mode=&#39;full&#39;) is recorded for the scope at this time&quot; },
+  { &quot;analysis&quot;: &quot;hot_potato&quot;, &quot;status&quot;: &quot;not_evaluated&quot;, &quot;reason&quot;: &quot;bgp_history_unavailable&quot;, &quot;detail&quot;: &quot;no full-RIB history (history_mode=&#39;full&#39;) is recorded for the scope at this time&quot; },
+  { &quot;analysis&quot;: &quot;bgp_traffic_projection&quot;, &quot;status&quot;: &quot;not_applicable&quot;, &quot;reason&quot;: &quot;not_requested&quot;, &quot;detail&quot;: &quot;traffic_estimate is not in compute&quot; }
+]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th><code>analysis</code></th>
+<th>Result field</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>igp_reachability</code></td>
+<td><code>isolated_devices</code></td>
+</tr>
+<tr>
+<td><code>path_changes</code></td>
+<td><code>path_changes</code>, <code>affected_links</code></td>
+</tr>
+<tr>
+<td><code>spof</code></td>
+<td><code>spofs</code></td>
+</tr>
+<tr>
+<td><code>traffic_estimate</code></td>
+<td><code>traffic_shifts</code></td>
+</tr>
+<tr>
+<td><code>bgp_peer_failure</code></td>
+<td><code>bgp_shifts</code></td>
+</tr>
+<tr>
+<td><code>hot_potato</code></td>
+<td><code>hot_potato_shifts</code></td>
+</tr>
+<tr>
+<td><code>bgp_traffic_projection</code></td>
+<td>The BGP rows of <code>traffic_shifts</code></td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th><code>status</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>evaluated</code></td>
+<td>The result field holds the complete answer of this analysis for the applied mutations</td>
+</tr>
+<tr>
+<td><code>partially_evaluated</code></td>
+<td>The result field holds what could be computed; <code>reason</code> and <code>detail</code> name the part that is missing</td>
+</tr>
+<tr>
+<td><code>not_evaluated</code></td>
+<td>The analysis applies to this request and did not run, or failed. Its result field is empty or absent and says nothing about the network</td>
+</tr>
+<tr>
+<td><code>not_applicable</code></td>
+<td>The request gives this analysis nothing to do. It does not count against <code>evaluation.status</code></td>
+</tr>
+</tbody></table>
+<p><code>reason</code> is a stable code and <code>detail</code> a sentence; both are present on every entry that is not <code>evaluated</code>.</p>
+<table>
+<thead>
+<tr>
+<th><code>reason</code></th>
+<th>Goes with</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>not_requested</code></td>
+<td><code>not_applicable</code></td>
+<td><code>traffic_estimate</code> is not in <code>compute</code></td>
+</tr>
+<tr>
+<td><code>no_igp_mutation_applied</code></td>
+<td><code>not_applicable</code></td>
+<td>No mutation was applied to the IGP topology, so the mutated graph equals the baseline</td>
+</tr>
+<tr>
+<td><code>bgp_not_included</code></td>
+<td><code>not_applicable</code></td>
+<td><code>include_bgp</code> is <code>false</code></td>
+</tr>
+<tr>
+<td><code>no_bgp_in_scope</code></td>
+<td><code>not_applicable</code></td>
+<td>The scope of the instance holds no BGP AS</td>
+</tr>
+<tr>
+<td><code>no_bgp_session_failed</code></td>
+<td><code>not_applicable</code></td>
+<td>No <code>peer_failure</code> was applied and no failed node hosts a BGP session</td>
+</tr>
+<tr>
+<td><code>no_bgp_effect</code></td>
+<td><code>not_applicable</code></td>
+<td>Peer failure and hot-potato produced no shift to project</td>
+</tr>
+<tr>
+<td><code>bgp_history_unavailable</code></td>
+<td><code>not_evaluated</code></td>
+<td>Time travel without full-RIB history covering the scope at <code>T</code></td>
+</tr>
+<tr>
+<td><code>not_available_in_time_travel</code></td>
+<td><code>not_evaluated</code></td>
+<td>A BGP effect exists at <code>T</code>; the traffic projection layers on live traffic and is not made for a historical time</td>
+</tr>
+<tr>
+<td><code>read_error</code></td>
+<td><code>not_evaluated</code>, <code>partially_evaluated</code></td>
+<td>A read this analysis needs failed. The other analyses of the same response are unaffected</td>
+</tr>
+<tr>
+<td><code>analysis_too_large</code></td>
+<td><code>not_evaluated</code></td>
+<td><code>path_changes</code>, <code>traffic_estimate</code>, <code>bgp_peer_failure</code>, <code>hot_potato</code>, <code>bgp_traffic_projection</code>: the estimated memory of the pass exceeds what is left of what one request may hold, so it was not run (for <code>hot_potato</code>, or not completed: it stopped before reading the best paths of the routers for which two BGP next hops changed order). <code>detail</code> gives the counts the estimate rests on. For <code>path_changes</code>, <code>result_counts.path_changes.not_examined</code> counts the device pairs</td>
+</tr>
+<tr>
+<td><code>upstream_not_evaluated</code></td>
+<td><code>not_evaluated</code>, <code>partially_evaluated</code></td>
+<td>An analysis this one derives from was not evaluated, or only in part</td>
+</tr>
+<tr>
+<td><code>no_rib_visibility</code></td>
+<td><code>not_evaluated</code>, <code>partially_evaluated</code></td>
+<td><code>bgp_peer_failure</code>: a failed session is known only from an SNMP walk (BGP4-MIB), which gives no RIB visibility, so the impact of its failure is not computed. <code>not_evaluated</code> when this holds for every failed session</td>
+</tr>
+<tr>
+<td><code>mixed_as_scope</code></td>
+<td><code>not_evaluated</code></td>
+<td><code>bgp_peer_failure</code>, <code>hot_potato</code>: the sessions or best paths the analysis needs belong to more than one AS scope. It computes within one, so it did not compute</td>
+</tr>
+<tr>
+<td><code>traffic_volume_unknown</code></td>
+<td><code>not_evaluated</code>, <code>partially_evaluated</code></td>
+<td><code>bgp_traffic_projection</code>: the traffic volume of a contribution is not known, so it was not projected, or the present traffic of an absorbing session&#39;s interface is not known, so that interface has no row (below)</td>
+</tr>
+<tr>
+<td><code>unmodelled</code></td>
+<td><code>not_evaluated</code>, <code>partially_evaluated</code></td>
+<td><code>bgp_traffic_projection</code>: every prefix of the failed sessions lost its path. The projection moves traffic to surviving sessions and does not model traffic that is dropped instead</td>
+</tr>
+<tr>
+<td><code>read_truncated</code></td>
+<td><code>partially_evaluated</code>, <code>not_evaluated</code></td>
+<td><code>bgp_peer_failure</code>: a failed node hosts more BGP sessions than the 1000 its session list is read up to. The store&#39;s total says how many lie beyond the list, and <code>detail</code> gives that count. The node failure does not fail them; a <code>peer_failure</code> of the same request that names one does, and the count does not tell whether it does. A retry does not help. With another gap of the same analysis, that gap&#39;s status and reason stand and <code>detail</code> names both</td>
+</tr>
+</tbody></table>
+<p><code>bgp_traffic_projection</code> is the one derived analysis. It projects two contributions onto the rows of <code>traffic_estimate</code>: the failed sessions&#39; traffic moving to the sessions that absorb their prefixes (from <code>bgp_peer_failure</code>), and the exit changes of <code>hot_potato</code>. It reports <code>evaluated</code> only when each of those three analyses is <code>evaluated</code> or <code>not_applicable</code> and each contribution was projected in full. A contribution that cannot be projected is accounted for, never left out in silence:</p>
+<ul>
+<li>A hot-potato shift carries no traffic volume. Interface counters give the traffic of an exit, not the share of the prefixes that change exit, so the shift is reported in <code>hot_potato_shifts</code> and not projected (<code>traffic_volume_unknown</code>).</li>
+<li>The failed sessions&#39; volume is the measured traffic of the interfaces their sessions map to. A session that maps to no interface, or whose interface has no traffic sample (no sample yet, or one without rates), leaves its share unknown (<code>traffic_volume_unknown</code>), and the projection holds the others. A measured 0 bit/s is a measurement, not a missing one: nothing moves, nothing is estimated, and the contribution is projected in full. When no traffic was measured and part of it is unknown, that part is estimated from prefix counts where that is possible (the traffic per received prefix of the absorbing sessions whose traffic is measured and whose prefix count is known, times the prefixes the sessions of unknown volume received), and then only its arrival at the new exits is projected. A session without RIB visibility is not part of the volume.</li>
+<li>Of the failed volume, measured or estimated, the traffic of the prefixes that keep a path moves and that of the prefixes left without one is dropped. This surviving volume is distributed once: each absorbing interface row carries its session&#39;s share of the moved prefixes, and the link rows carry the same volume. The measured volume leaves the paths to the routers that host the failed sessions, each router by what its own failed sessions measured: a router whose failed sessions measured 0 bit/s loses nothing.</li>
+<li>An absorbing session that maps to no interface, or whose interface has no traffic sample, has no interface row: without its present traffic, the row&#39;s utilisation and <code>congestion_risk</code> would rest on an assumed zero. Its share stays in the link rows, and the gap is reported (<code>traffic_volume_unknown</code>).</li>
+<li>When every prefix of the failed sessions lost its path, no session absorbs traffic (<code>unmodelled</code>).</li>
+<li>When a read of the failed-session part fails (<code>read_error</code>), that part is not projected.</li>
+<li>When an upstream analysis failed and the other produced shifts (<code>upstream_not_evaluated</code>), the projection is made from the shifts that exist.</li>
+</ul>
+<p>When nothing was projected the analysis is <code>not_evaluated</code>, and <code>traffic_shifts</code> holds no BGP row. When something was projected and a part is missing, it is <code>partially_evaluated</code> and holds the rows of what was projected. With several gaps, <code>reason</code> is the first of <code>read_error</code>, <code>upstream_not_evaluated</code>, <code>traffic_volume_unknown</code>, <code>unmodelled</code>, and <code>detail</code> names each. The sessions are read by their IDs, so the projection uses the AS scope in which <code>bgp_peer_failure</code> computed them.</p>
+<p><code>evaluation.status</code> is <code>partially_evaluated</code> whenever an analysis is <code>not_evaluated</code> or <code>partially_evaluated</code>, also when every mutation was applied. A time-travel evaluation of a BGP network without full-RIB history is therefore <code>partially_evaluated</code> for as long as <code>include_bgp</code> is on; with <code>include_bgp: false</code> it is <code>evaluated</code>.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Missing <code>pi_id</code>, empty mutations, invalid mutation type, missing required mutation fields, an unknown <code>compute</code> or <code>traffic_profile</code> value, an <code>at</code> that is not RFC 3339, lies in the future or is <a href="api-timestamps.html#timestamps">the zero time</a> (<code>VALIDATION_ERROR</code>, <code>field: &quot;at&quot;</code>)</li>
+<li><code>404 Not Found</code> -- Protocol instance has no areas; a <code>peer_failure</code> on live data names a peer that does not exist</li>
+<li><code>422 Unprocessable Entity</code> -- <code>SCENARIO_NOT_EVALUATED</code>: none of the requested mutations could be applied. No analysis is run. See <a href="api-simulation-engineering-mode.html#simulation-request-accounting">Simulation Request Accounting</a>. <code>ANALYSIS_TOO_LARGE</code>: too many mutations (<code>field: &quot;mutations&quot;</code>) or a scope too large (<code>field: &quot;pi_id&quot;</code>); see <em>Size bounds</em></li>
+<li><code>429 Too Many Requests</code> -- <code>ANALYSIS_BUSY</code>: no slot, or (<code>reason: &quot;memory_busy&quot;</code>) no memory for the analysis within the queue wait; see <a href="api-analysis-admission.html#analysis-admission">Analysis admission</a></li>
+<li><code>500 Internal Server Error</code> -- A read that decides whether a mutation applies failed (for example the full-RIB history check of a <code>peer_failure</code> at <code>T</code>). Such a failure is never reported as a skipped mutation. A <code>link_id</code>, <code>device_id</code>, <code>srlg_id</code> or <code>peer_id</code> that is not a UUID is classified as not found without a read: a live <code>peer_failure</code> with one answers <code>404</code> like an unknown session (from 1.5.0; it answered <code>500</code> before), and at a time it is skipped as having no session</li>
+</ul>
+<hr>
+<h4 id="failure-assessment">Failure Assessment</h4><pre><code>POST /api/v1/simulation/failure-assessment
+</code></pre>
+<p>Batch failure assessment: for every link or every node in the protocol instance, compute the impact of its individual failure. Returns a sorted table suitable for CSV export.</p>
+<p><strong>Osprey&#39;s own recorders are excluded, in both directions</strong> — the same recorder-exclusion rule <code>GET /diagnostics/spof</code> applies, so the two redundancy surfaces cannot answer the same question differently. A GRE recorder attaches by a single max-metric tunnel, so bridge detection correctly finds that tunnel <em>is</em> a bridge; reporting it would tell an architect that the monitoring is a critical link. Recorders are therefore dropped from the assessed entity set <strong>and</strong> from the stranded-device counts — without the second half, every router hosting a recorder is reported as a single point of failure. A genuinely single-homed router is still reported.</p>
+<p><strong>Auth:</strong> Admin, Engineer.</p>
+<p><strong>Request body:</strong></p>
+<pre><code class="language-json">{
+  &quot;pi_id&quot;: &quot;uuid-protocol-instance&quot;,
+  &quot;target&quot;: &quot;all_links&quot;,
+  &quot;include_traffic&quot;: false,
+  &quot;at&quot;: &quot;2026-03-10T14:30:00Z&quot;
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>pi_id</code></td>
+<td>UUID</td>
+<td>Yes</td>
+<td>Protocol instance scope</td>
+</tr>
+<tr>
+<td><code>target</code></td>
+<td>string</td>
+<td>Yes</td>
+<td><code>&quot;all_links&quot;</code>, <code>&quot;all_nodes&quot;</code>, or <code>&quot;all_bgp_peers&quot;</code></td>
+</tr>
+<tr>
+<td><code>include_traffic</code></td>
+<td>bool</td>
+<td>No</td>
+<td><code>false</code> or absent. The assessment makes no traffic estimate; <code>true</code> is a <code>400</code> with code <code>VALIDATION_ERROR</code> and <code>field: &quot;include_traffic&quot;</code>, where it used to be accepted and ignored</td>
+</tr>
+<tr>
+<td><code>mutations</code></td>
+<td>array</td>
+<td>No</td>
+<td>A baseline scenario: mutations applied before the assessment, so every single failure is assessed on top of them (same shape as <code>/simulation/evaluate</code>). Accounted for in the response. <code>all_links</code> and <code>all_nodes</code> only: a <code>peer_failure</code> among them is skipped, and any mutation sent with <code>target=&quot;all_bgp_peers&quot;</code> is refused with <code>422</code>, because the BGP peer assessment fails each session on the network as it is</td>
+</tr>
+<tr>
+<td><code>at</code></td>
+<td>string (RFC 3339)</td>
+<td>No</td>
+<td>Assess the historical snapshot at this timestamp instead of live topology (combined time-travel + engineering mode). A timestamp more than two seconds ahead of the server clock is a <code>400</code>. With <code>target=&quot;all_bgp_peers&quot;</code> the peer set and every failure are evaluated as of <code>T</code>, which needs full-RIB history (<code>history_mode=&quot;full&quot;</code>) covering the scope at <code>T</code>; without it nothing is assessed and the response carries a <code>notice</code> saying so (<code>GET /bgp/peers/{id}/impact-summary?at=</code> gives the per-peer analysis) Installations advertising <code>analysis.temporal_basis</code> state in <code>history_scope</code> which recorded state the answer used; see <a href="api-topology-read.html#analysis-temporal-basis">The state an answer used</a></td>
+</tr>
+</tbody></table>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;target&quot;: &quot;all_links&quot;,
+  &quot;total_entities&quot;: 1,
+  &quot;assessed_entities&quot;: 14,
+  &quot;results&quot;: [
+    {
+      &quot;entity_type&quot;: &quot;link&quot;,
+      &quot;entity_id&quot;: &quot;uuid&quot;,
+      &quot;entity_label&quot;: &quot;rtr-core-01 &lt;-&gt; rtr-core-02&quot;,
+      &quot;unreachable_devices&quot;: 2,
+      &quot;unreachable_device_labels&quot;: [&quot;rtr-edge-01&quot;, &quot;rtr-edge-02&quot;]
+    }
+  ],
+  &quot;computation_time_ms&quot;: 312
+}
+</code></pre>
+<p><strong>Response fields:</strong></p>
+<ul>
+<li><code>assessed_entities</code> — How many single failures were assessed: every link, node or BGP peer in scope. For <code>all_bgp_peers</code>, a session known only from an SNMP walk (BGP4-MIB) gives no RIB visibility, so its failure is not assessed and not counted; <code>notice</code> says how many were left out. The sessions of the AS are read up to 10000: those beyond are not assessed or counted either, and <code>notice</code> gives their number from the store&#39;s total. Present on every <code>200</code>.</li>
+<li><code>total_entities</code> — How many of them had an impact. It equals the number of <code>results</code> unless the table is bounded (below).</li>
+<li><code>results</code> — Only the failures with an impact: a link or node whose failure isolates a device, a BGP peer whose failure leaves a prefix without a surviving path. For <code>all_bgp_peers</code>, <code>unreachable_devices</code> counts prefixes left without a path, one for every router that loses its best path of the prefix and has no other (<code>unreachable_count</code> of the session&#39;s failure, <a href="api-simulation-engineering-mode.html#evaluate-simulation">Evaluate Simulation</a>): the routers that held a copy of the session&#39;s paths count with the session&#39;s own router. An iBGP session fails at both of its routers, so where both report it, it is two rows with the same count. Sorted by <code>unreachable_devices</code> descending, rows of equal impact by <code>entity_label</code> and then <code>entity_id</code>, so that the same request lists the same rows in the same order. A link or node whose failure leaves equally large parts strands the part that does not hold the lowest router ID: <a href="api-simulation-engineering-mode.html#simulation-remaining-part">Which part of a split network remains</a>. At most 1000 rows, those of most impact; <code>unreachable_devices</code> always counts every stranded device or prefix, and <code>unreachable_device_labels</code> lists at most the first 100 of them in sorted order.</li>
+<li><code>result_counts</code> — <code>{ &quot;results&quot;: { &quot;found&quot;, &quot;returned&quot;, &quot;not_examined&quot;, &quot;complete&quot; } }</code>: how many rows with impact were found (<code>total_entities</code>) and how many <code>results</code> holds. See the field of the same name on <code>/simulation/evaluate</code>.</li>
+<li><code>evaluation</code>, <code>mutation_results</code>, <code>skipped_mutations</code> — The <a href="api-simulation-engineering-mode.html#simulation-request-accounting">request accounting</a> of the baseline scenario; absent when the request held no mutations. <code>skipped_mutations</code> is also left out when no mutation was skipped.</li>
+<li><code>notice</code> (optional) — For <code>target=&quot;all_bgp_peers&quot;</code>. Set when the target could not be assessed as requested: with <code>at</code> set and no full-RIB history covering the scope at <code>T</code> (<code>results</code> is then empty and <code>assessed_entities</code> is <code>0</code>), or when sessions were left out for lack of RIB visibility or beyond the bound of 10000 sessions read (the others are assessed; each cause has its own sentence). Set also when a session&#39;s failure leaves a prefix unreachable, to say what that count rests on, as the failure of one session does (<code>bgp_shifts</code> of <code>/simulation/evaluate</code>): how many of the prefixes counted as unreachable have a path on another router that no known iBGP session carries, and how many established eBGP sessions of the AS have no RIB visibility; at a time <code>T</code>, that sessions known from SNMP only are not in session history. A prefix that several sessions leave unreachable is counted once for each.</li>
+</ul>
+<p><strong>Reading an empty table.</strong> <code>results: []</code> with <code>assessed_entities: 14</code> says that none of the fourteen single failures assessed had an impact. It is a statement about those failures on this topology, not a verdict on the redundancy of the network: simultaneous failures, shared-risk groups and capacity are not assessed. <code>assessed_entities: 0</code> says that nothing was assessed; <code>notice</code> gives the reason when there is one. When <code>evaluation.status</code> is <code>partially_evaluated</code>, the table describes the network with only part of the baseline scenario applied, and <code>mutation_results</code> names what is missing.</p>
+<p><strong>Aborting a request.</strong> A client that closes the request before the answer is ready stops the assessment on the server, as the Assessment tab does when the user picks another target, changes the scenario or the time, or leaves the tab. The workers check the request before each link, router or BGP session; once the client has gone they take no further one, and a candidate being assessed finishes. The handler then answers nothing and the server&#39;s request log records the status <code>499</code>, nginx&#39;s code for a request its client closed. A database read before the batch that the abort breaks off can instead end the request as a failed read (<code>500</code>). For <code>all_bgp_peers</code>, a session read that the abort breaks off during the batch ends the request as <code>499</code>, where it used to end it as <code>500</code>, logged with a failed simulation for every session still to come.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Missing <code>pi_id</code>, invalid <code>target</code> value, invalid mutation, <code>include_traffic: true</code>, an <code>at</code> that is not RFC 3339, an <code>at</code> that lies in the future (<code>VALIDATION_ERROR</code>, <code>field: &quot;at&quot;</code>; this route used to accept it) or is <a href="api-timestamps.html#timestamps">the zero time</a> (<code>VALIDATION_ERROR</code>, <code>field: &quot;at&quot;</code>)</li>
+<li><code>404 Not Found</code> -- Protocol instance has no areas</li>
+<li><code>422 Unprocessable Entity</code> -- <code>SCENARIO_NOT_EVALUATED</code>: none of the baseline mutations could be applied, or mutations were sent with <code>target=&quot;all_bgp_peers&quot;</code>. No assessment is made, because the table would describe the network without the scenario. See <a href="api-simulation-engineering-mode.html#simulation-request-accounting">Simulation Request Accounting</a>. <code>ANALYSIS_TOO_LARGE</code>: more than 1000 mutations, as sent or after SRLG expansion (<code>field: &quot;mutations&quot;</code>), or an assessment of <code>all_links</code> or <code>all_nodes</code> whose estimated memory (from the scope, the workers it may run and the rows and labels it may list) exceeds what one request may hold (<code>field: &quot;pi_id&quot;</code>), before any candidate is assessed; for <code>all_bgp_peers</code>, a session whose estimate alone exceeds it, named in the message, before any session is simulated</li>
+<li><code>429 Too Many Requests</code> -- <code>ANALYSIS_BUSY</code>, also with <code>reason: &quot;memory_busy&quot;</code>; see <a href="api-analysis-admission.html#analysis-admission">Analysis admission</a></li>
+<li><code>500 Internal Server Error</code> -- A read failed. For <code>all_bgp_peers</code> this includes the failure simulation of a single peer: the assessment is not returned with that peer left out. A read the client&#39;s abort broke off during the batch is not such a failure (see Aborting a request)</li>
+</ul>
+<hr>
+<h4 id="compute-simulation-path">Compute Simulation Path</h4><pre><code>POST /api/v1/simulation/path
+</code></pre>
+<p>Computes a device-to-device path on a mutated topology. Applies mutations to the live topology, then runs the same area-aware path computation as <code>GET /api/v1/topology/path</code> on the mutated graph. Returns both forward and reverse paths. Cross-domain pairs retain the normal BGP-stitched <code>path_kind: &quot;multi-domain&quot;</code> result even when the selected protocol excludes the far endpoint: the protocol filter scopes a same-domain SPF question, not the other ASes in a multi-domain chain.</p>
+<p>Mutations use the same vocabulary and per-type required fields as <code>/simulation/evaluate</code> (<code>node_failure</code>, <code>link_failure</code>, <code>cost_change</code>, <code>hypothetical_link</code>, <code>hypothetical_node</code>, <code>srlg</code>, <code>peer_failure</code>) and are validated the same way — an unknown type is a <code>400</code>. <code>peer_failure</code> is accepted and never applied here: it is not an IGP mutation and does not alter the path graph. It is reported as skipped, so a request that mixes it with IGP mutations answers <code>partially_evaluated</code>, and a request of peer failures only is refused with <code>422</code>.</p>
+<p><strong>Auth:</strong> Any authenticated user.</p>
+<p><strong>Request body:</strong></p>
+<pre><code class="language-json">{
+  &quot;pi_id&quot;: &quot;uuid-protocol-instance&quot;,
+  &quot;source_id&quot;: &quot;uuid-source-device&quot;,
+  &quot;dest_id&quot;: &quot;uuid-dest-device&quot;,
+  &quot;mutations&quot;: [
+    { &quot;type&quot;: &quot;node_failure&quot;, &quot;device_id&quot;: &quot;uuid-device&quot; }
+  ],
+  &quot;at&quot;: &quot;2026-03-10T14:30:00Z&quot;,
+  &quot;area_ids&quot;: [&quot;uuid-ospf-area&quot;, &quot;uuid-eigrp-area&quot;],
+  &quot;protocol&quot;: &quot;ospfv2&quot;,
+  &quot;address_family&quot;: &quot;ipv4&quot;
+}
+</code></pre>
+<p><strong>Optional fields:</strong></p>
+<ul>
+<li><code>at</code> (string, RFC 3339) — Compute path on historical topology at the given timestamp instead of live topology. Installations advertising <code>analysis.temporal_basis</code> state in <code>history_scope</code> which recorded state the answer used, and refuse a device that is not found while areas of the scope have no snapshot at that time with <code>404</code> and the same <code>history_scope</code>. See <a href="api-topology-read.html#analysis-temporal-basis">The state an answer used</a>.</li>
+<li><code>area_ids</code> (UUID array) — Explicit canvas area scope; preferred over <code>pi_id</code> for a multi-protocol selection.</li>
+<li><code>protocol</code> (string) — Protocol toggle for the source/same-domain SPF view. A positively identified cross-domain path automatically restores the other domains from <code>area_ids</code>. A purely OSPFv3 scope — an <code>area_ids</code> selection (by toggle or by content) or the single <code>pi_id</code> instance — is narrowed to one instance family exactly as <code>GET /api/v1/topology/path</code> narrows it: the question&#39;s family (with the same <code>400</code> when an explicit <code>protocol: &quot;ospfv3&quot;</code> has no instance of it in scope), else the family both endpoints share, IPv6 first. A what-if therefore never mixes an IPv6 and an RFC 5838 IPv4 instance in one graph, nor answers an IPv4 question from an IPv6 instance.</li>
+<li><code>source_addr</code>, <code>dest_addr</code> (string) — Selected endpoint addresses; used to keep cross-domain stitching in the requested address family.</li>
+<li><code>address_family</code> (<code>ipv4</code>, <code>ipv6</code>, or <code>clns</code>) — Explicit path address family.</li>
+</ul>
+<p><strong>Aborting a request.</strong> As on <code>GET /api/v1/topology/path</code>: a client that closes the request before the answer is ready stops the computation on the mutated topology, and when the handler notices the abort it answers nothing and records the status <code>499</code>, which the API&#39;s request log shows for this <code>POST</code>. A database read that the abort breaks off can instead end the request as a failed read (<code>500</code>).</p>
+<p><strong>Response:</strong> <code>200 OK</code> — Same <code>PathResult</code> structure as <code>GET /api/v1/topology/path</code> (forward_path + reverse_path with hops, total_cost, route_type, area_segments). When the request held at least one mutation, the object also carries <code>evaluation</code> and <code>mutation_results</code>, and <code>skipped_mutations</code> when a mutation was skipped: the <a href="api-simulation-engineering-mode.html#simulation-request-accounting">request accounting</a>. With an absent or empty <code>mutations</code> it is the plain path result, as before. Check <code>evaluation.status</code> before reading the path as the answer to the scenario: <code>partially_evaluated</code> is the path on a topology with only part of the scenario applied.</p>
+<p><strong>SPF projection, not the forwarding chain:</strong> simulated paths — including each link-state segment of a stitched multi-domain result — are the source-rooted least-cost tree on the mutated graph, and the response says so in <code>warning</code>. A post-mutation hop-by-hop chain is not computable — the Type-3 summaries the surviving ABRs would re-originate are exactly what cannot be synthesised — and rendering only the baseline as a chain would make a before/after diff report the model change instead of the mutation. Both sides therefore stay on the projection, consistently. The same note appears in the evaluate endpoint&#39;s <code>notices</code> whenever it returns <code>path_changes</code>.</p>
+<p><strong>EIGRP scopes and segments:</strong> arbitrary what-if EIGRP re-convergence cannot be computed — the observed chain is the routers&#39; own DUAL result and re-convergence depends on composite metrics that are not readable over SNMP. The endpoint is precise about what it <em>does</em> know. For pure failures (<code>node_failure</code>/<code>link_failure</code>) it filters the observed primary plus the router&#39;s RIB-installed ECMP chains: an untouched primary stays in place, while a surviving already-installed equal-cost brother may be promoted without predicting DUAL. This also applies to an EIGRP leg inside a stitched multi-domain path. If no installed chain survives — or for any <code>cost_change</code>/<code>hypothetical_link</code>, which can attract a distance-vector path from anywhere — the endpoint returns no EIGRP path (or an <code>opaque</code> EIGRP domain in a partial multi-domain stitch) plus a <code>warning</code> explaining the remaining DUAL limitation, never a fabricated SPF answer. In the request accounting, a <code>cost_change</code> or <code>hypothetical_link</code> whose target lies in the observed EIGRP topology is skipped with <code>eigrp_unmodelled</code>. Sent beside a mutation that is applied, the answer is as described here and the accounting names the unmodelled mutation; sent alone, nothing was applied and the answer is the <code>422</code> refusal, where it used to be a <code>200</code> carrying only the warning.</p>
+<p>When <code>at</code> is present, primary, installed ECMP variants, source-border choice and
+both border-ranking rails share one request-scoped historical EIGRP resolver.
+Each device is read/decoded and deep-copied into the cache at most once; cache
+hits borrow that immutable value read-only. The resolver is only a
+concurrency-safe cache; independent accumulators keep forward, reverse, each
+segment and each border comparison separate, while direction parents absorb
+their child evidence without double-counting devices. A coverage miss makes
+only the affected direction/domain/comparison opaque; an operational history
+error returns <code>500</code> for the whole response.
+No selection rail may promote another candidate merely because the preferred
+candidate&#39;s historical EIGRP evidence is unavailable.
+When that refusal occurs during the initial source-border selection, the plain
+cross-domain direction remains the response shape and carries
+<code>eigrp_history.reason=history_unavailable</code>, <code>unavailable_device_id</code>, and an
+explanation step saying that border selection was refused.</p>
+<p>Successful rendered ECMP variants contribute their device samples and time
+bounds, deduplicated with the primary. Simulation aggregates evidence <strong>after</strong>
+filtering and promotion: a promoted branch carries its own temporal status and
+coverage horizon, and discarded branches contribute neither temporal nor
+route-level RIB evidence. Unknown optional tails still weaken only ECMP while
+an otherwise covered primary survives. Historical caveats say <code>sampled historical EIGRP chain</code>; promotion states that the branch was <code>recorded as installed by the selected historical sample</code>, never that it is observed live.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Missing required fields, source == destination, invalid mutation</li>
+<li><code>404 Not Found</code> -- Protocol instance has no areas, source/destination not found in mutated topology. Decided before the refusal below, so a request that was a <code>404</code> still is</li>
+<li><code>422 Unprocessable Entity</code> -- <code>ANALYSIS_TOO_LARGE</code>: more than 1000 mutations, as sent or after SRLG expansion (<code>field: &quot;mutations&quot;</code>). <code>SCENARIO_NOT_EVALUATED</code>: none of the requested mutations could be applied. No path is computed; <code>GET /api/v1/topology/path</code> gives the path without a scenario. See <a href="api-simulation-engineering-mode.html#simulation-request-accounting">Simulation Request Accounting</a></li>
+<li><code>500 Internal Server Error</code> -- A read that decides whether a mutation applies failed</li>
+</ul>
+<hr>
+<h4 id="batch-analysis">Batch Analysis</h4><pre><code>POST /api/v1/simulation/path-batch
+POST /api/v1/simulation/evaluate-batch
+</code></pre>
+<p>Advertised as <code>analysis.batch</code>. Many questions on one basis in one request:
+up to <strong>50 paths</strong> under one set of mutations, or up to <strong>10 scenarios</strong>, each
+applying only its own mutations to the same unchanged topology (no scenario
+sees another&#39;s). Both are in the analysis set: a read-only key needs the
+analysis grant, which is not released yet.</p>
+<p><strong>Request bodies:</strong></p>
+<pre><code class="language-json">{
+  &quot;pi_id&quot;: &quot;uuid-protocol-instance&quot;,
+  &quot;at&quot;: &quot;2026-03-10T14:30:00Z&quot;,
+  &quot;mutations&quot;: [{ &quot;type&quot;: &quot;link_failure&quot;, &quot;link_id&quot;: &quot;uuid-link&quot; }],
+  &quot;paths&quot;: [
+    { &quot;source_id&quot;: &quot;uuid-a&quot;, &quot;dest_id&quot;: &quot;uuid-d&quot; },
+    { &quot;source_id&quot;: &quot;uuid-b&quot;, &quot;dest_id&quot;: &quot;uuid-c&quot;, &quot;address_family&quot;: &quot;ipv4&quot; }
+  ]
+}
+</code></pre>
+<pre><code class="language-json">{
+  &quot;pi_id&quot;: &quot;uuid-protocol-instance&quot;,
+  &quot;at&quot;: &quot;2026-03-10T14:30:00Z&quot;,
+  &quot;compute&quot;: [&quot;traffic_estimate&quot;],
+  &quot;scenarios&quot;: [
+    { &quot;mutations&quot;: [{ &quot;type&quot;: &quot;link_failure&quot;, &quot;link_id&quot;: &quot;uuid-link-1&quot; }] },
+    { &quot;mutations&quot;: [{ &quot;type&quot;: &quot;node_failure&quot;, &quot;device_id&quot;: &quot;uuid-device&quot; }] }
+  ]
+}
+</code></pre>
+<p>The batch holds the fields every item shares: for paths <code>pi_id</code>, <code>area_ids</code>,
+<code>protocol</code>, <code>at</code> and <code>mutations</code>; for scenarios <code>pi_id</code>, <code>at</code>, <code>compute</code>,
+<code>traffic_profile</code> and <code>include_bgp</code>. An item holds the fields that differ: a
+path <code>source_id</code>, <code>dest_id</code>, <code>source_addr</code>, <code>dest_addr</code> and <code>address_family</code>;
+a scenario <code>mutations</code>. Each item is the request of
+<a href="api-simulation-engineering-mode.html#compute-simulation-path">Compute Simulation Path</a> or
+<a href="api-simulation-engineering-mode.html#evaluate-simulation">Evaluate Simulation</a> with the batch&#39;s fields and its
+own, and is computed by that operation.</p>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;items&quot;: [
+    { &quot;index&quot;: 0, &quot;status&quot;: 200, &quot;result&quot;: { &quot;…&quot;: &quot;the answer of the single request&quot; } },
+    { &quot;index&quot;: 1, &quot;status&quot;: 404, &quot;refusal&quot;: { &quot;error&quot;: { &quot;code&quot;: &quot;NOT_FOUND&quot;, &quot;message&quot;: &quot;…&quot; } }, &quot;reason&quot;: &quot;NOT_FOUND&quot; }
+  ],
+  &quot;item_counts&quot;: { &quot;requested&quot;: 2, &quot;answered&quot;: 1, &quot;refused&quot;: 1 },
+  &quot;history_scope&quot;: { &quot;mode&quot;: &quot;live&quot;, &quot;answered_at&quot;: &quot;2026-12-14T09:00:00Z&quot; },
+  &quot;computation_time_ms&quot;: 12.5
+}
+</code></pre>
+<ul>
+<li><code>items</code> — One entry per item, in the order of the request. <code>result</code> is what
+the single request answers, with its own <code>history_scope</code> and request
+accounting; for any other status, <code>refusal</code> is the error body the single
+request gets, <code>reason</code> its code, and <code>retry_after_seconds</code> its
+<code>Retry-After</code>. A batch with refused items is still a <code>200</code></li>
+<li><code>item_counts</code> — Every item is answered or refused</li>
+<li><code>history_scope</code> — The batch&#39;s one time and what its items read together;
+every answered item carries its own</li>
+</ul>
+<p><strong>One basis.</strong> Every item answers on the same recorded state of the network.
+Each read an item makes of the network — the areas of the scope, the topology,
+routes, BGP, sessions, interfaces and load — is made once for the batch; every
+later item gets the same answer, as its own copy, so no scenario&#39;s mutations
+reach another. The state is fixed when it is first read, also when the network
+changes or a cache of the server is refreshed while the batch runs. All items
+share one time. A request after the batch sees the network as it is then.</p>
+<p><strong>Admission and size.</strong> A batch counts as one analysis of its own kind
+(<code>path_batch</code>, <code>evaluate_batch</code>) in the shared budget: one slot, one deadline,
+one cancellation; its items run one after another. Before any item&#39;s work,
+every item is sized; the batch reserves the sum of the estimates at once. When
+the sum exceeds what one request may hold it is refused whole with <code>422</code>
+<code>ANALYSIS_TOO_LARGE</code> (<code>field</code>: <code>paths</code> or <code>scenarios</code>) before any work; when the
+memory is in use it waits like any analysis and may get <code>429</code> <code>ANALYSIS_BUSY</code>.
+An item whose own size exceeds the bound is refused in its entry. An item that
+needs more while it runs (a BGP session holding more best paths than its
+counter said) raises the batch&#39;s need: when the batch then needs more than one
+request may hold, it is refused whole with the same <code>422</code> a batch with right
+counters gets; otherwise the batch takes the difference at once when it is
+free, ahead of the analyses waiting for memory, and is refused whole with <code>429</code>
+<code>ANALYSIS_BUSY</code> (<code>reason: &quot;memory_busy&quot;</code>) when it is not. A batch that holds
+memory never waits for more: it could wait behind an analysis that waits for
+the memory the batch holds, as before 1.5.0, until that analysis&#39;s queue wait
+ran out. A stale counter therefore admits or refuses a batch as the right one
+would.</p>
+<p><strong>Error responses</strong> (of the batch as a whole):</p>
+<ul>
+<li><code>400 Bad Request</code> -- Invalid body; no item list, an empty one or more than 50
+paths / 10 scenarios; a field of an item in the batch, or an unknown field; an
+invalid or future <code>at</code>, or one at <a href="api-timestamps.html#timestamps">the zero time</a>. A shared field in an item is that item&#39;s <code>400</code></li>
+<li><code>422 Unprocessable Entity</code> -- <code>ANALYSIS_TOO_LARGE</code>: the items together need more
+memory than one request may hold</li>
+<li><code>429</code>, <code>503</code>, <code>504</code> -- the analysis budget, as for every analysis</li>
+</ul>
+<hr>
+<h4 id="simulation-request-accounting">Simulation Request Accounting</h4><p><code>POST /simulation/evaluate</code>, <code>POST /simulation/path</code> and <code>POST /simulation/failure-assessment</code> report what became of every mutation in the request. An installation that does so advertises <code>simulation.request_accounting</code> in <a href="api-api-capabilities.html#api-capabilities">API Capabilities</a>. There, the absence of a skip entry means that the mutation was applied. An installation without the capability can leave out a mutation it cannot resolve and answer as if it had been applied.</p>
+<p>The accounting is present whenever the request held at least one mutation, and absent otherwise.</p>
+<pre><code class="language-json">{
+  &quot;evaluation&quot;: {
+    &quot;status&quot;: &quot;partially_evaluated&quot;,
+    &quot;mutations_requested&quot;: 3,
+    &quot;mutations_applied&quot;: 2,
+    &quot;mutations_skipped&quot;: 1
+  },
+  &quot;mutation_results&quot;: [
+    { &quot;index&quot;: 0, &quot;type&quot;: &quot;link_failure&quot;, &quot;status&quot;: &quot;applied&quot;,
+      &quot;applied_to&quot;: [&quot;igp_topology&quot;], &quot;links&quot;: [&quot;uuid-link&quot;] },
+    { &quot;index&quot;: 1, &quot;type&quot;: &quot;srlg&quot;, &quot;status&quot;: &quot;applied&quot;,
+      &quot;applied_to&quot;: [&quot;igp_topology&quot;], &quot;links&quot;: [&quot;uuid-member-1&quot;],
+      &quot;members&quot;: [
+        { &quot;link_id&quot;: &quot;uuid-member-1&quot;, &quot;status&quot;: &quot;applied&quot; },
+        { &quot;link_id&quot;: &quot;uuid-member-2&quot;, &quot;status&quot;: &quot;skipped&quot;, &quot;reason&quot;: &quot;link_not_found&quot; }
+      ],
+      &quot;reason&quot;: &quot;srlg_members_skipped&quot;, &quot;detail&quot;: &quot;1 of 2 member links could not be failed&quot; },
+    { &quot;index&quot;: 2, &quot;type&quot;: &quot;peer_failure&quot;, &quot;status&quot;: &quot;skipped&quot;,
+      &quot;reason&quot;: &quot;bgp_history_unavailable&quot;,
+      &quot;detail&quot;: &quot;BGP peer-failure not evaluated at this time — no full-RIB history (history_mode=&#39;full&#39;) recorded for the scope&quot; }
+  ],
+  &quot;skipped_mutations&quot;: [
+    { &quot;index&quot;: 2, &quot;type&quot;: &quot;peer_failure&quot;,
+      &quot;reason&quot;: &quot;BGP peer-failure not evaluated at this time — no full-RIB history (history_mode=&#39;full&#39;) recorded for the scope&quot; }
+  ]
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>evaluation.status</code></td>
+<td>The verdict to gate on. <code>evaluated</code>: every mutation was applied in full and, on <code>/simulation/evaluate</code>, no analysis is <code>not_evaluated</code> or <code>partially_evaluated</code>. <code>partially_evaluated</code>: at least one mutation was applied and something is missing — a mutation was skipped or applied in part, or an analysis was not evaluated in full. <code>not_evaluated</code>: no mutation was applied; this occurs only in the <code>422</code> below</td>
+</tr>
+<tr>
+<td><code>evaluation.mutations_requested</code>, <code>mutations_applied</code>, <code>mutations_skipped</code></td>
+<td>Counts of <code>mutation_results[]</code> by <code>status</code>. They do not say whether an applied mutation was applied in full; <code>evaluation.status</code> does</td>
+</tr>
+<tr>
+<td><code>mutation_results[]</code></td>
+<td>One entry per requested mutation, in request order. <code>index</code> is its position in the request, <code>type</code> its type</td>
+</tr>
+<tr>
+<td><code>mutation_results[].status</code></td>
+<td><code>applied</code> when the mutation was carried out on at least one part of the model, otherwise <code>skipped</code>. Applied does not mean that a result changed: the failure of a link that carries no shortest path is applied, and so is the failure of a link that an earlier mutation already took down</td>
+</tr>
+<tr>
+<td><code>mutation_results[].applied_to</code></td>
+<td>On an applied entry: <code>igp_topology</code>, <code>bgp_sessions</code>, or both</td>
+</tr>
+<tr>
+<td><code>mutation_results[].reason</code>, <code>detail</code></td>
+<td>A stable code and a sentence. Present on every skipped entry, and on an applied entry that was applied in part</td>
+</tr>
+<tr>
+<td><code>mutation_results[].links</code></td>
+<td>The link records operated on. A link that exists in more than one area has a record per area; a <code>hypothetical_link</code> reports its synthetic ID; an <code>srlg</code> reports the union over its members</td>
+</tr>
+<tr>
+<td><code>mutation_results[].members</code></td>
+<td><code>srlg</code> only: each member link with its own <code>status</code> and, when skipped, <code>reason</code></td>
+</tr>
+<tr>
+<td><code>skipped_mutations[]</code></td>
+<td><code>{ index, type, reason }</code> for each skipped mutation, <code>reason</code> being the sentence of <code>detail</code>. The shape existing clients read. A <code>200</code> leaves it out when no mutation was skipped, as before; a <code>422</code> always carries it</td>
+</tr>
+</tbody></table>
+<p><strong>Applied in part.</strong> Two types can be <code>applied</code> and carry a <code>reason</code>. An <code>srlg</code> of which at least one member link could not be failed reports <code>srlg_members_skipped</code>, and <code>members[]</code> names each. A <code>node_failure</code> on <code>/simulation/evaluate</code> whose device is not in the IGP topology while BGP sessions on it were failed is <code>applied</code> with <code>applied_to: [&quot;bgp_sessions&quot;]</code> and the reason the device is missing from the topology. Either makes the scenario <code>partially_evaluated</code>.</p>
+<p><strong>What applied means, per endpoint.</strong> <code>/simulation/evaluate</code> and the failure assessment apply IGP mutations to the link-state topology (OSPF, IS-IS). <code>/simulation/path</code> also applies <code>node_failure</code> and <code>link_failure</code> to an observed EIGRP topology, by filtering the routes the routers installed. A <code>peer_failure</code> is applied on <code>/simulation/evaluate</code> only. A <code>hypothetical_node</code> is always applied.</p>
+<p><strong>Conflicting mutations.</strong> A <code>node_failure</code> wins over a <code>hypothetical_link</code> to the same node, whatever the order in the request: the link is not added, and it is skipped with <code>endpoint_failed_in_scenario</code>, naming the endpoint and the index of the node failure. Without this rule a link listed after the failure would bring the failed node back into the path analyses. No other pair of types conflicts; the outcome never depends on the order of the list.</p>
+<table>
+<thead>
+<tr>
+<th><code>reason</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>srlg_not_found</code></td>
+<td>No SRLG with this ID. An ID that is not a UUID is classified so without a read</td>
+</tr>
+<tr>
+<td><code>srlg_empty</code></td>
+<td>The SRLG has no member links</td>
+</tr>
+<tr>
+<td><code>srlg_members_skipped</code></td>
+<td>At least one member link of the SRLG could not be failed</td>
+</tr>
+<tr>
+<td><code>link_not_found</code>, <code>device_not_found</code></td>
+<td>No link or device with this ID exists. An ID that is not a UUID is classified so without a read</td>
+</tr>
+<tr>
+<td><code>link_not_in_scope</code>, <code>device_not_in_scope</code></td>
+<td>The link or device exists, but is not in the topology loaded for this request</td>
+</tr>
+<tr>
+<td><code>link_not_in_topology_at_time</code>, <code>device_not_in_topology_at_time</code></td>
+<td>With <code>at</code>: the link or device exists now, but is not in the topology loaded for <code>T</code>. The code claims no more: an entity that did not exist at <code>T</code> and an area without a recorded snapshot at <code>T</code> are not told apart</td>
+</tr>
+<tr>
+<td><code>area_not_in_scope</code></td>
+<td>The <code>area_id</code> of a <code>hypothetical_link</code> is not an area loaded for this request</td>
+</tr>
+<tr>
+<td><code>endpoint_failed_in_scenario</code></td>
+<td>An endpoint of the <code>hypothetical_link</code> is failed by a <code>node_failure</code> of the same request</td>
+</tr>
+<tr>
+<td><code>eigrp_unmodelled</code></td>
+<td>The target lies in an observed EIGRP topology, which this analysis does not model for this mutation type</td>
+</tr>
+<tr>
+<td><code>not_applicable_to_igp_path</code></td>
+<td>A <code>peer_failure</code> on <code>/simulation/path</code>, or among the baseline mutations of a link or node assessment</td>
+</tr>
+<tr>
+<td><code>baseline_mutations_not_supported</code></td>
+<td>Mutations sent with <code>target=&quot;all_bgp_peers&quot;</code></td>
+</tr>
+<tr>
+<td><code>bgp_not_included</code></td>
+<td>A <code>peer_failure</code> with <code>at</code> and <code>include_bgp: false</code></td>
+</tr>
+<tr>
+<td><code>bgp_history_unavailable</code></td>
+<td>With <code>at</code>: no full-RIB history covers the scope at <code>T</code>, or the scope holds no BGP AS</td>
+</tr>
+<tr>
+<td><code>bgp_peer_no_session_at_time</code></td>
+<td>With <code>at</code>: the peer had no recorded session at <code>T</code></td>
+</tr>
+</tbody></table>
+<p>New codes can be added; treat an unfamiliar <code>reason</code> as &quot;not applied, see <code>detail</code>&quot;.</p>
+<p><strong>Scenario not evaluated — <code>422</code>.</strong> When the request holds at least one mutation and none can be applied, no analysis runs. A <code>200</code> for such a request would describe the unchanged network as if it were the scenario.</p>
+<pre><code class="language-json">{
+  &quot;error&quot;: { &quot;code&quot;: &quot;SCENARIO_NOT_EVALUATED&quot;, &quot;message&quot;: &quot;none of the requested mutations could be applied&quot; },
+  &quot;evaluation&quot;: { &quot;status&quot;: &quot;not_evaluated&quot;, &quot;mutations_requested&quot;: 1, &quot;mutations_applied&quot;: 0, &quot;mutations_skipped&quot;: 1 },
+  &quot;mutation_results&quot;: [
+    { &quot;index&quot;: 0, &quot;type&quot;: &quot;srlg&quot;, &quot;status&quot;: &quot;skipped&quot;, &quot;reason&quot;: &quot;srlg_not_found&quot;, &quot;detail&quot;: &quot;SRLG 6f1c… does not exist&quot; }
+  ],
+  &quot;skipped_mutations&quot;: [
+    { &quot;index&quot;: 0, &quot;type&quot;: &quot;srlg&quot;, &quot;reason&quot;: &quot;SRLG 6f1c… does not exist&quot; }
+  ]
+}
+</code></pre>
+<p>Recognise it by <code>error.code</code>, not by the status alone: <code>422</code> is also the status of an analysis above its size limit. The refusal is decided after request validation (<code>400</code>) and after the existing <code>404</code> checks, and before any path computation.</p>
+<p>A request without mutations is not a refusal. <code>/simulation/evaluate</code> answers <code>400</code> for an empty list, as it did; <code>/simulation/path</code> returns the path on the unchanged topology; the failure assessment assesses the network as it is. None of the three then carries accounting fields.</p>
+<p><strong>For a client written before the capability.</strong> Every <code>200</code> keeps the fields it had; the accounting is added beside them. What changes is that a request of which nothing could be applied is now a <code>422</code> where it was a <code>200</code>, and that three inputs that were accepted and ignored are now a <code>400</code>: an unknown <code>compute</code> value, <code>include_traffic: true</code>, and a future <code>at</code> on the failure assessment.</p>
+<hr>
+<h4 id="simulation-scenarios">Simulation Scenarios</h4><h5 id="list-scenarios">List Scenarios</h5><pre><code>GET /api/v1/simulation-scenarios?scope_type=protocol_instance&amp;scope_id=&lt;uuid&gt;
+</code></pre>
+<p>Returns scenarios owned by the current user plus shared scenarios for the specified scope, ordered by <code>updated_at DESC</code> and then by <code>id</code>, so the pages of an unchanged list hold every scenario once.</p>
+<p><strong>Auth:</strong> Any authenticated user.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li><code>scope_type</code> (required) -- <code>protocol_instance</code> or <code>network</code></li>
+<li><code>scope_id</code> (required) -- UUID of the scoping entity</li>
+<li><code>limit</code> / <code>offset</code> -- Pagination (default: 100 / 0). A page holds at most 100 scenarios: a larger <code>limit</code> is applied as 100, and the answer&#39;s <code>limit</code> is the one applied, so a client advances by it. <code>total</code> counts the visible scenarios also on a page at or past the end. Before 1.5.0 the answer echoed the larger limit while 100 were returned, and a page past the end reported <code>total</code> 0.</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code> -- Paginated array</p>
+<pre><code class="language-json">{
+  &quot;data&quot;: [
+    {
+      &quot;id&quot;: &quot;uuid&quot;,
+      &quot;user_id&quot;: &quot;uuid&quot;,
+      &quot;username&quot;: &quot;admin&quot;,
+      &quot;scope_type&quot;: &quot;protocol_instance&quot;,
+      &quot;scope_id&quot;: &quot;uuid&quot;,
+      &quot;name&quot;: &quot;Core link failure&quot;,
+      &quot;description&quot;: &quot;Simulates backbone link failure between core-01 and core-02&quot;,
+      &quot;mutations&quot;: [ ... ],
+      &quot;mutation_count&quot;: 3,
+      &quot;shared&quot;: true,
+      &quot;created_at&quot;: &quot;2026-03-10T10:00:00Z&quot;,
+      &quot;updated_at&quot;: &quot;2026-03-12T14:30:00Z&quot;
+    }
+  ],
+  &quot;total&quot;: 5,
+  &quot;limit&quot;: 50,
+  &quot;offset&quot;: 0
+}
+</code></pre>
+<hr>
+<h5 id="create-scenario">Create Scenario</h5><pre><code>POST /api/v1/simulation-scenarios
+</code></pre>
+<p><strong>Auth:</strong> Admin, Engineer.</p>
+<p><strong>Request body:</strong></p>
+<pre><code class="language-json">{
+  &quot;scope_type&quot;: &quot;protocol_instance&quot;,
+  &quot;scope_id&quot;: &quot;uuid&quot;,
+  &quot;name&quot;: &quot;Core link failure&quot;,
+  &quot;description&quot;: &quot;Optional description&quot;,
+  &quot;mutations&quot;: [ { &quot;type&quot;: &quot;link_failure&quot;, &quot;link_id&quot;: &quot;uuid&quot; } ]
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>scope_type</code></td>
+<td>string</td>
+<td>Yes</td>
+<td><code>&quot;protocol_instance&quot;</code> or <code>&quot;network&quot;</code></td>
+</tr>
+<tr>
+<td><code>scope_id</code></td>
+<td>UUID</td>
+<td>Yes</td>
+<td>Scoping entity ID</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>Yes</td>
+<td>1-100 characters, unique per user per scope</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td>string</td>
+<td>No</td>
+<td>Up to 1000 characters</td>
+</tr>
+<tr>
+<td><code>mutations</code></td>
+<td>JSON array</td>
+<td>Yes</td>
+<td>Opaque mutation array (stored as-is)</td>
+</tr>
+</tbody></table>
+<p><strong>Response:</strong> <code>201 Created</code> -- Full scenario object with generated <code>id</code>, <code>created_at</code>, <code>updated_at</code>.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Validation errors (missing name, invalid scope_type, etc.)</li>
+<li><code>403 Forbidden</code> -- Role not admin or engineer</li>
+<li><code>409 Conflict</code> -- Duplicate name for user+scope</li>
+</ul>
+<hr>
+<h5 id="get-scenario">Get Scenario</h5><pre><code>GET /api/v1/simulation-scenarios/{id}
+</code></pre>
+<p><strong>Auth:</strong> Any authenticated user (must be owner or scenario must be shared).</p>
+<p><strong>Response:</strong> <code>200 OK</code> -- Full scenario object.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>404 Not Found</code> -- Scenario not found</li>
+</ul>
+<hr>
+<h5 id="update-scenario">Update Scenario</h5><pre><code>PUT /api/v1/simulation-scenarios/{id}
+</code></pre>
+<p><strong>Auth:</strong> Admin, Engineer (must be owner).</p>
+<p><strong>Request body:</strong></p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;Updated name&quot;,
+  &quot;description&quot;: &quot;Updated description&quot;,
+  &quot;mutations&quot;: [ ... ],
+  &quot;shared&quot;: true
+}
+</code></pre>
+<p><strong>Response:</strong> <code>200 OK</code> -- Updated scenario object.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Validation errors</li>
+<li><code>403 Forbidden</code> -- Not the scenario owner</li>
+<li><code>404 Not Found</code> -- Scenario not found</li>
+<li><code>409 Conflict</code> -- Duplicate name</li>
+</ul>
+<hr>
+<h5 id="delete-scenario">Delete Scenario</h5><pre><code>DELETE /api/v1/simulation-scenarios/{id}
+</code></pre>
+<p><strong>Auth:</strong> Admin, Engineer (must be owner).</p>
+<p><strong>Response:</strong> <code>204 No Content</code></p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>403 Forbidden</code> -- Not the scenario owner</li>
+<li><code>404 Not Found</code> -- Scenario not found</li>
+</ul>
+<hr>
+</main></html>

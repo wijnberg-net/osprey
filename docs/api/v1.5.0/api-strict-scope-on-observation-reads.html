@@ -1,0 +1,354 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Strict scope on observation reads — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a></nav><h3 id="strict-scope-on-observation-reads">Strict scope on observation reads</h3><p>Available on installations that advertise <code>observations.strict_scope</code> in
+<a href="api-api-capabilities.html#api-capabilities"><code>/capabilities</code></a>. The query inputs listed below would make
+the answer broader than the request; they are refused with <code>400</code> instead of
+answered with a fallback. This covers the fourteen data reads of the first
+<a href="api-read-only-api-keys.html#read-only-api-keys">read-only key</a> allowlist, for every caller, signed-in
+sessions included:</p>
+<table>
+<thead>
+<tr>
+<th>Routes</th>
+<th>Scope selectors applied</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/devices</code>, <code>/links</code>, <code>/reports/change-summary</code>, <code>/reports/congestion</code></td>
+<td>All five: <code>area_ids</code>, <code>area_id</code>, <code>pi_id</code>, <code>rd_id</code>, <code>network_id</code></td>
+</tr>
+<tr>
+<td><code>/events</code>, <code>/incidents</code>, <code>/alerts</code></td>
+<td><code>area_id</code> only</td>
+</tr>
+<tr>
+<td><code>/networks</code>, <code>/hierarchy/tree</code>, <code>/devices/{deviceID}</code>, <code>/devices/{deviceID}/interfaces</code>, <code>/links/{linkID}</code>, <code>/alerts/{alertID}</code>, <code>/incidents/{incidentID}</code></td>
+<td>None</td>
+</tr>
+</tbody></table>
+<p>Installations that advertise <code>api_keys.read_only_bgp_neighbors</code> apply the same
+rule to the four reads that capability admits to read-only keys, again for
+every caller:</p>
+<table>
+<thead>
+<tr>
+<th>Routes</th>
+<th>Scope selectors applied</th>
+<th>Own scope filters</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/bgp/peers</code></td>
+<td>None</td>
+<td><code>as_id</code>, <code>device_id</code>, <code>target_id</code></td>
+</tr>
+<tr>
+<td><code>/bgp/routes</code></td>
+<td>None</td>
+<td><code>as_id</code>, <code>device_id</code>, <code>selecting_device_id</code></td>
+</tr>
+<tr>
+<td><code>/bgp/summary</code></td>
+<td>None</td>
+<td><code>as_id</code> (required)</td>
+</tr>
+<tr>
+<td><code>/devices/{deviceID}/neighbors</code></td>
+<td><code>area_id</code> only, as a UUID or a protocol label such as <code>0.0.0.0</code></td>
+<td>—</td>
+</tr>
+</tbody></table>
+<p>On these four, beside the unparseable query string and the selector the route
+does not apply:</p>
+<ul>
+<li>a repeated filter is refused (<code>VALIDATION_ERROR</code> with <code>field</code>): on
+<code>/bgp/peers</code> <code>device_id</code>, <code>as_id</code>, <code>target_id</code>, <code>state</code>, <code>peer_type</code>, <code>af</code>
+and <code>at</code>; on <code>/bgp/routes</code> <code>as_id</code>, <code>prefix</code>, <code>match</code>, <code>device_id</code>,
+<code>selecting_device_id</code>, <code>origin_as</code>, <code>next_hop</code>, <code>community</code>, <code>af</code> and <code>at</code>;
+on <code>/bgp/summary</code> <code>as_id</code>; on the neighbour table <code>area_id</code>;</li>
+<li>an own scope filter must be a UUID when it is given, hyphenated, braced or
+32 hex digits in either case, and must not be empty (<code>VALIDATION_ERROR</code>
+with <code>field</code>). Read as absent it would answer for the whole installation.
+Older installations do that for an empty value and fail with <code>500</code> on a
+value that is no UUID;</li>
+<li>on <code>/bgp/routes</code> a non-empty <code>origin_as</code> must be an integer and a non-empty
+<code>af</code> must be <code>ipv4</code> or <code>ipv6</code>. Older installations ignore any other value
+and answer for every origin or family;</li>
+<li>on the neighbour table an empty <code>area_id</code> is refused. Older installations
+read it as absent and answer for every area of the device.</li>
+</ul>
+<p>Unchanged on these four: pagination fallbacks; <code>state</code>, <code>peer_type</code>, the peer
+list&#39;s <code>af</code> and the neighbour table&#39;s <code>area_id</code> match exactly, so an unknown
+value returns no rows; an unknown <code>match</code> selects exact matching.</p>
+<p>Installations that advertise <code>api_keys.read_only_search_snapshots</code> apply the
+rule to the three reads of that capability, for every caller:</p>
+<table>
+<thead>
+<tr>
+<th>Routes</th>
+<th>Scope selectors applied</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/search</code></td>
+<td>None: the search answers for every network of the installation</td>
+</tr>
+<tr>
+<td><code>/topology/snapshots/timeline</code>, <code>/topology/snapshots/stale-areas</code></td>
+<td>All five, one required, with the precedence of the multi-selector routes</td>
+</tr>
+</tbody></table>
+<ul>
+<li><code>/search</code> refuses a scope selector, with or without a value, and a
+repeated <code>q</code> (<code>VALIDATION_ERROR</code> with <code>field</code>). Older installations ignore
+the selector and use the first <code>q</code>.</li>
+<li>The two snapshot reads refuse a repeated selector, and the selector that
+is applied must hold UUIDs in the 36-character hyphenated form
+(<code>BAD_REQUEST</code>, as on <code>/devices</code>). Older installations fail with <code>500</code> on
+another value.</li>
+<li>On the timeline <code>from</code> and <code>to</code> must be RFC 3339 date-times as on the
+feeds above, and may be given once (<code>VALIDATION_ERROR</code> with <code>field</code>).
+Older installations ignore a bound they cannot read and answer for the
+default window, the last seven days. A <code>to</code> at <code>0001-01-01T00:00:00Z</code> is
+refused as on the feeds.</li>
+<li>On the stale areas a repeated <code>at</code> is refused. <code>at</code> itself is parsed as on
+every other route that takes it.</li>
+</ul>
+<p>Unchanged on these three: an empty <code>from</code> or <code>to</code> counts as absent; a
+<code>limit</code> that is no number or out of range falls back to the default (10 on
+the search, 500 on the timeline) and is not a cap.</p>
+<p>Installations that advertise <code>api_keys.read_only_services_routes</code> apply the
+rule to the seventeen reads of that capability, for every caller:</p>
+<table>
+<thead>
+<tr>
+<th>Routes</th>
+<th>Scope selectors applied</th>
+<th>Own filters</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/networks/{networkID}/mpls-tunnels</code></td>
+<td>None: the network is in the path</td>
+<td><code>device_id</code>, <code>status</code>, <code>role</code>, <code>include</code></td>
+</tr>
+<tr>
+<td><code>/networks/{networkID}/l3vpn/vrfs</code></td>
+<td>None</td>
+<td><code>device_id</code>, <code>l3vpn</code>, <code>status</code></td>
+</tr>
+<tr>
+<td><code>/networks/{networkID}/pseudowires</code></td>
+<td>None</td>
+<td><code>device_id</code>, <code>pw_id</code>, <code>status</code></td>
+</tr>
+<tr>
+<td><code>/networks/{networkID}/l3vpns</code>, <code>/vpws</code>, <code>/vpls</code>, <code>/evpn/instances</code>, <code>/evpn/segments</code></td>
+<td>None</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>/mpls-tunnels/{id}</code>, <code>/l3vpn/vrfs/{id}</code>, <code>/pseudowires/{id}</code>, <code>/evpn/instances/{id}</code></td>
+<td>None: the answer is the one object, in whichever network it is</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>/routes/inter-area</code>, <code>/routes/external</code></td>
+<td>All five, one required, with the precedence of the multi-selector routes</td>
+<td><code>network</code>, <code>search</code>, <code>search_mode</code>, <code>at</code>; on the external list also <code>with_exclusions</code></td>
+</tr>
+<tr>
+<td><code>/routes/inter-area/summary</code>, <code>/routes/external/summary</code></td>
+<td>All five, one required</td>
+<td><code>search</code>, <code>search_mode</code></td>
+</tr>
+<tr>
+<td><code>/routes/asbr</code></td>
+<td>All five, one required</td>
+<td><code>search</code>, <code>search_mode</code>, <code>at</code></td>
+</tr>
+</tbody></table>
+<ul>
+<li>The twelve service reads refuse a scope selector, with or without a value
+(<code>VALIDATION_ERROR</code> with <code>field</code>): the network is the one in the path.
+Older installations ignore the selector.</li>
+<li>A repeated filter of the table is refused (<code>VALIDATION_ERROR</code> with
+<code>field</code>). Older installations use the first value.</li>
+<li><code>device_id</code> on the three service lists must be a UUID when it is given,
+hyphenated, braced or 32 hex digits in either case, and must not be empty
+(<code>VALIDATION_ERROR</code>, field <code>device_id</code>). Older installations read an empty
+value as absent and answer for every device of the network, and answer an
+empty list for a value that is no UUID.</li>
+<li><code>pw_id=0</code> on the pseudowire list selects the pseudowires that report VC ID
+0, which RFC 5601 allows for a pseudowire that is not signalled with a PW
+ID FEC. Older installations read <code>0</code> as no filter and answer every
+pseudowire of the network.</li>
+<li>On the five route lists a repeated selector is refused, and the selector
+that is applied must hold UUIDs in the 36-character hyphenated form
+(<code>BAD_REQUEST</code>, as on <code>/devices</code>). Older installations fail with <code>500</code> on
+another value.</li>
+<li>A parameter the reader that answers does not apply is refused
+(<code>VALIDATION_ERROR</code> with <code>field</code>) instead of ignored. <code>at</code> on the two
+summaries, which read the live tables only (field <code>at</code>). <code>at</code> together with
+<code>network</code> on the inter-area and external lists, because the drill-down on
+one prefix reads the live table only (field <code>at</code>). <code>search</code> together with
+<code>at</code>, and <code>search</code> together with <code>network</code>, because the answer as of a time
+and the drill-down return every row (field <code>search</code>). Older installations
+ignore the parameter: they answer the present state for a request that
+named a time, and every row for a request that named a search.</li>
+<li>A <code>search</code> with <code>search_mode=regex</code> that the database does not accept
+answers <code>400</code> (<code>VALIDATION_ERROR</code>, field <code>search</code>). The API checks a
+pattern against RE2 syntax and PostgreSQL matches it with its own dialect,
+so a pattern such as <code>1{300}</code>, <code>\pN</code> or a named group passes the first
+check and is refused by the second. Older installations answer <code>500</code>.</li>
+</ul>
+<p>Unchanged on these seventeen: a <code>limit</code> that is no number selects the default
+of 100, and a larger one is capped at 1000 on the service lists and at 10000
+on the route lists; <code>status</code> and <code>role</code> keep their own <code>400</code> (<code>BAD_REQUEST</code>)
+for an unknown value; an unknown <code>include</code>, <code>search_mode</code>, <code>sort</code> or
+<code>sort_dir</code> selects the default; a pattern that is not valid RE2 is searched as
+text; a text search is a case-insensitive substring match in which <code>%</code> and
+<code>_</code> are wildcards, and a leading <code>!</code> on <code>search</code> inverts either kind of
+search; <code>l3vpn</code> and <code>network</code> match exactly, so a value in another spelling
+returns no rows; <code>limit</code>, <code>offset</code>, <code>sort</code> and <code>sort_dir</code> do not apply to an
+answer as of a time, which is not paginated; an empty <code>at</code>, <code>network</code> or
+<code>search</code> counts as absent; a UUID that names nothing answers an empty list on
+the lists and <code>404</code> on the four by-id reads.</p>
+<p>Installations that advertise <code>analysis.strict_scope</code> apply the rule to the
+thirteen analysis reads, for every caller:</p>
+<table>
+<thead>
+<tr>
+<th>Routes</th>
+<th>Scope selectors applied</th>
+<th>Parameters read once</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/topology/path</code></td>
+<td>All five, one required</td>
+<td><code>source</code>, <code>destination</code>, <code>prefix</code>, <code>source_addr</code>, <code>dest_addr</code>, <code>protocol</code>, <code>af</code>, <code>at</code>, <code>explain</code></td>
+</tr>
+<tr>
+<td><code>/topology/rib</code></td>
+<td>All five, one required</td>
+<td><code>device_id</code>, <code>at</code>, <code>explain</code></td>
+</tr>
+<tr>
+<td><code>/devices/{deviceID}/rib</code></td>
+<td><code>area_id</code> only, optional</td>
+<td><code>at</code>, <code>explain</code></td>
+</tr>
+<tr>
+<td><code>/topology/spf-tree</code></td>
+<td><code>area_id</code> only, required</td>
+<td><code>root</code>, <code>at</code></td>
+</tr>
+<tr>
+<td><code>/topology/local-repair</code></td>
+<td><code>area_id</code> only, required</td>
+<td><code>source</code>, <code>destination</code>, <code>failed_link_id</code>, <code>failed_node_id</code>, <code>at</code>, <code>mtid</code>, <code>algorithm</code></td>
+</tr>
+<tr>
+<td><code>/topology/diff</code></td>
+<td>All five, one required</td>
+<td><code>from</code>, <code>to</code></td>
+</tr>
+<tr>
+<td>The six <code>/diagnostics/*</code> reads</td>
+<td>All five, one required</td>
+<td><code>period</code> on <code>/diagnostics/stability</code></td>
+</tr>
+<tr>
+<td><code>/reports/dependencies</code></td>
+<td>All five, or <code>as_id</code> alone</td>
+<td><code>as_id</code>, <code>window</code></td>
+</tr>
+</tbody></table>
+<ul>
+<li>A query string that cannot be parsed is refused (<code>BAD_REQUEST</code>). Older
+installations silently drop the pair, and a time or a filter with it: a
+path asked as of a time is then answered for the present.</li>
+<li>A repeated selector and a repeated parameter of the table are refused
+(<code>VALIDATION_ERROR</code> with <code>field</code>). Older installations use the first value.</li>
+<li>The three reads that apply <code>area_id</code> only refuse another selector, with or
+without a value (<code>VALIDATION_ERROR</code> with <code>field</code>). Older installations
+ignore it.</li>
+<li>The selector that is applied must hold UUIDs in the 36-character hyphenated
+form (<code>BAD_REQUEST</code>). Older installations fail with <code>500</code> on another value,
+such as an OSPF area label.</li>
+<li>An empty <code>area_id</code> on <code>/devices/{deviceID}/rib</code> is refused
+(<code>VALIDATION_ERROR</code>, field <code>area_id</code>). Older installations read it as absent
+and answer for every area of the device.</li>
+<li><code>/reports/dependencies</code> without a scope selector and without <code>as_id</code> is
+refused (<code>BAD_REQUEST</code>). Older installations answer <code>200</code> with an empty
+report, which reads as a scope without dependencies.</li>
+</ul>
+<p>Unchanged on these thirteen: unknown parameter names are ignored; an empty
+selector beside another is not applied and the next one in the order is;
+<code>/topology/path</code> adds the areas of a destination device that has no area in
+the requested scope; <code>/diagnostics/stability</code> reads an unrecognised <code>period</code>
+as 24 hours and states the window it used in <code>period_hours</code>; <code>from</code> and <code>to</code>
+on <code>/topology/diff</code> are read by the looser time parser and echoed as
+<code>from_time</code> and <code>to_time</code>; a scope that resolves to no area answers an empty
+report on the diagnostics, the diff and the RIB, and <code>400</code> on the path, so an
+empty report is no statement that the scope exists. The four analysis
+operations that take a JSON body are not part of this capability: an unknown
+field in the body is ignored. A scope identifier in the body that is no UUID
+is answered <code>400</code> from 1.5.0 (see <a href="api-input-validation.html#input-validation">Input Validation</a>);
+earlier releases answered <code>500</code>.</p>
+<p><code>prefix</code> and <code>next_hop</code> on <code>/bgp/routes</code> are read by the database, so the
+accepted forms are its own: an abbreviated <code>10/8</code>, a bare address, and for
+<code>match=longest</code> an address with host bits. A value it cannot read for the
+chosen match mode, such as <code>203.0.113.7/24</code> for an exact or covered match,
+returns <code>400</code> (<code>VALIDATION_ERROR</code>; <code>field</code> names the parameter when only one
+of the two was given). Older installations answer <code>500</code>.</p>
+<p>These requests return <code>400</code> before any observation data is read:</p>
+<ul>
+<li>A query string that cannot be parsed, such as a malformed percent-escape, a
+<code>;</code> separator or more parameters than the server&#39;s query parser accepts:
+code <code>BAD_REQUEST</code>, no <code>field</code>. Older installations silently drop such a
+pair, or every pair beyond that limit.</li>
+<li>A scope selector the route does not apply, with or without a value: code
+<code>VALIDATION_ERROR</code>, <code>field</code> naming the selector. Older installations ignore
+it, so a feed can answer deployment-wide.</li>
+<li>A repeated supported selector, or a repeated feed filter: on <code>/events</code>
+<code>type</code>, <code>entity_type</code>, <code>entity_id</code>, <code>router_id</code>, <code>from</code>, <code>to</code> and
+<code>include_related</code>; on <code>/incidents</code> <code>status</code>, <code>from</code> and <code>to</code>; on <code>/alerts</code>
+<code>status</code>, <code>severity</code>, <code>rule_id</code>, <code>router_id</code>, <code>from</code> and <code>to</code>. Code
+<code>VALIDATION_ERROR</code> with <code>field</code>. Older installations typically use the first
+value.</li>
+<li>An invalid value on one of the three feeds, as listed with
+<a href="api-topology-events-read.html#list-events"><code>/events</code></a>, <a href="api-incidents.html#list-incidents"><code>/incidents</code></a> and
+<a href="api-alerts.html#list-alert-instances"><code>/alerts</code></a>. On all three <code>area_id</code> must be a UUID,
+hyphenated, braced or 32 hex digits in either case, and must not be empty;
+the query uses its canonical form. <code>from</code> and <code>to</code> must be RFC 3339
+date-times with <code>T</code> and <code>Z</code> in upper case and without a leap second
+(<code>:60</code>), although RFC 3339 allows lowercase letters and leap seconds.
+Older installations also accepted a one-digit hour, a comma before the
+fraction and an offset of <code>+24:00</code> or <code>+00:60</code>; the offsets moved the
+bound. A <code>to</code> at exactly <code>0001-01-01T00:00:00Z</code>, in any offset, is refused
+because the store reads that value as no bound.</li>
+</ul>
+<p>Precedence on the four multi-selector routes is fixed and is not a <code>400</code>: only
+the first non-empty selector in the order <code>area_ids</code>, <code>area_id</code>, <code>pi_id</code>,
+<code>rd_id</code>, <code>network_id</code> is applied, and the others are ignored with their values.</p>
+<p>Not covered, and unchanged:</p>
+<ul>
+<li>selector values on the four multi-selector routes, which keep the validation
+described with each endpoint;</li>
+<li>pagination, except on <code>/incidents</code>, which validates <code>limit</code> and <code>offset</code>;</li>
+<li><code>period</code> and <code>threshold</code> on the two reports: an invalid value still falls
+back as described there, so the window or threshold used can be wider or
+narrower than requested;</li>
+<li><code>include_related</code> values other than <code>true</code>, which mean false and so narrow
+the answer;</li>
+<li>exact-match filters such as <code>type</code> or <code>severity</code>, which can only narrow it;</li>
+<li>an empty filter other than a selector, which counts as absent;</li>
+<li>unknown parameter names, which stay ignored; names are case-sensitive, so
+<code>Network_ID</code> is an unknown name;</li>
+<li><code>from=0001-01-01T00:00:00Z</code>, which keeps meaning no lower bound.</li>
+</ul>
+<p>A client that relies on these refusals should first check <code>/capabilities</code> for
+<code>observations.strict_scope</code>; an older installation answers the same request
+without them.</p>
+<hr>
+</main></html>

@@ -1,0 +1,111 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Read-only API Keys — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a></nav><h3 id="read-only-api-keys">Read-only API Keys</h3><p><strong>Available from 1.4.3.</strong> Set <code>read_only: true</code> when creating a key. Verify that the creation response contains <code>api_key.read_only: true</code> and that <code>GET /api/v1/settings</code> with that key returns 403. This probe does not change settings on an older server. Older servers can ignore unknown request fields; a successful creation alone does not prove enforcement.</p>
+<p>The restriction allows only these reviewed GET operations, in addition to unauthenticated public endpoints:</p>
+<ul>
+<li><code>/capabilities</code> (available from 1.4.4; API support metadata)</li>
+<li><code>/networks</code>, <code>/hierarchy/tree</code></li>
+<li><code>/observations/coverage</code> (capability <code>observations.coverage</code>)</li>
+<li><code>/events/feed</code> (capability <code>events.feed</code>): the fields of <code>/events</code> itself, without its display names and incident IDs</li>
+<li><code>/devices</code>, <code>/devices/{deviceID}</code>, <code>/devices/{deviceID}/interfaces</code></li>
+<li><code>/links</code>, <code>/links/{linkID}</code></li>
+<li><code>/events</code>, <code>/alerts</code>, <code>/alerts/{alertID}</code></li>
+<li><code>/incidents</code>, <code>/incidents/{incidentID}</code> (available from 1.4.4; capability <code>api_keys.read_only_incidents</code>)</li>
+<li><code>/reports/change-summary</code>, <code>/reports/congestion</code></li>
+<li><code>/bgp/peers</code>, <code>/bgp/routes</code>, <code>/bgp/summary</code>, <code>/devices/{deviceID}/neighbors</code> (capability <code>api_keys.read_only_bgp_neighbors</code>)</li>
+<li><code>/search</code>, <code>/topology/snapshots/timeline</code>, <code>/topology/snapshots/stale-areas</code> (capability <code>api_keys.read_only_search_snapshots</code>)</li>
+<li>the service inventory: <code>/networks/{networkID}/mpls-tunnels</code>, <code>/mpls-tunnels/{id}</code>, <code>/networks/{networkID}/l3vpn/vrfs</code>, <code>/networks/{networkID}/l3vpns</code>, <code>/l3vpn/vrfs/{id}</code>, <code>/networks/{networkID}/pseudowires</code>, <code>/networks/{networkID}/vpws</code>, <code>/networks/{networkID}/vpls</code>, <code>/pseudowires/{id}</code>, <code>/networks/{networkID}/evpn/instances</code>, <code>/networks/{networkID}/evpn/segments</code>, <code>/evpn/instances/{id}</code>; and the route lists: <code>/routes/inter-area</code>, <code>/routes/inter-area/summary</code>, <code>/routes/external</code>, <code>/routes/external/summary</code>, <code>/routes/asbr</code> (capability <code>api_keys.read_only_services_routes</code>)</li>
+</ul>
+<p><strong>The list grows in reviewed batches, and a batch reaches every read-only key, keys that already exist included.</strong> A batch holds observation reads of the monitored network only: never configuration, credentials, identity, writes or compute-heavy analysis. Each is announced in the changelog and by a capability, so an administrator can see what an issued key can now read. The BGP batch discloses routing data: the peers of each router with their AS numbers and addresses, and the best paths with their prefixes, next hops, AS paths, communities, local preference and MED. That shows who a network peers with and which prefixes it carries, for every network of the installation, because a read-only key is not bound to one network. Revoke a read-only key whose holder should not read that. The search batch adds no new data: the search returns device and interface fields that the device and interface reads above already return, found by text across every network of the installation, and the two snapshot reads return times and area identifiers. The service and route batch discloses the services a network carries: MPLS-TE tunnels with their end points, the VRFs of each PE with name, description, route distinguisher and route targets, pseudowires with their peers, and EVPN instances with their PEs, route targets and MAC and IP counts; and the prefixes its routers advertise between areas and from outside the routing domain, with the advertising router, metric, tag and forwarding address. VRF names and descriptions often name a customer. The detail of an EVPN instance carries its recent MAC-move events, each with a host MAC address, as the event feed already does.</p>
+<p>On installations advertising <code>observations.strict_scope</code>, these reads refuse with <code>400</code>, for every caller, the query inputs listed under <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">Strict scope on observation reads</a>, which would otherwise answer more than was asked. The four reads of <code>api_keys.read_only_bgp_neighbors</code>, the three of <code>api_keys.read_only_search_snapshots</code> and the seventeen of <code>api_keys.read_only_services_routes</code> do the same on every installation that advertises the capability.</p>
+<p>Other operations return 403, including configuration changes, alert actions, terminal access, WebSockets, backups and operations added in the future. The role and owner&#39;s current permissions still apply; this restriction never grants additional access. Reads still generate ordinary access/usage bookkeeping and may consume computation resources. By itself it is not a network/tenant scope restriction: bind the key to networks for that (see <a href="api-api-keys.html#network-bound-api-keys">Network-bound API keys</a>).</p>
+<p>Existing keys and requests that omit <code>read_only</code> retain their previous role-based behavior. The creation form defaults the checkbox on. To change a key&#39;s restriction, create a replacement and revoke the old key. Before downgrading to a release without this feature, revoke restricted keys; older binaries do not enforce the restriction.</p>
+<p><strong>Denied-request audit:</strong> a valid, active, unexpired key rejected by this policy produces a sampled <code>api_key.read_only_denied</code> audit event and server warning. Entity type is <code>api_key</code>; entity ID is the key&#39;s UUID. Detail includes normalized HTTP method, status 403, whether an upgrade was requested, and <code>suppressed_since_last_record</code> (other denials suppressed across all keys in that API process, not a count belonging to this key). URLs, query strings, request bodies, key names, prefixes, hashes and raw keys are not recorded by this mechanism.</p>
+<p>Sampling permits one event per key per minute and ten per minute globally (burst ten) per API process. Storage concurrency is capped at two and each write has a 250 ms context deadline. Persistence failure never permits the request; it emits a bounded server warning. Audit retention follows the normal audit-log policy (90 days by default); server-log retention is managed separately. This is best-effort misuse visibility, not a complete request history: suppression state resets on restart, multiple API processes have independent budgets, and saturated budgets can suppress a different key&#39;s first event. Denials do not update <code>last_used_at</code>. Invalid, expired or revoked keys do not enter this policy-specific audit path.</p>
+<h4 id="analysis-grant">Analysis grant</h4><p>A read-only key can also hold the <strong>analysis grant</strong>: set <code>analysis: true</code> together with <code>read_only: true</code> when creating the key. The grant is offered from Osprey 1.5.0, by installations that list <code>api_keys.analysis_grant</code> under <a href="api-api-capabilities.html#api-capabilities">API Capabilities</a>. An installation that does not list it refuses <code>analysis: true</code> with <code>400</code> and holds every read-only key to the observation operations above.</p>
+<ul>
+<li>The grant is opt-in per key and set at creation. No existing key gains it; to change a key&#39;s grant, create a replacement and revoke the old key.</li>
+<li>It belongs to a read-only key: <code>analysis: true</code> without <code>read_only: true</code> is refused with <code>400</code> (<code>VALIDATION_ERROR</code>, field <code>analysis</code>). A key without the restriction already reaches everything its role allows.</li>
+<li>The key&#39;s role and its owner&#39;s current role still apply to every operation the grant admits.</li>
+<li>Verify that the creation response contains <code>api_key.analysis: true</code>. A server older than the grant ignores the unknown field and creates a read-only key without it, so a successful creation alone does not show that the key holds the grant.</li>
+<li>On an installation that offers the grant, a read-only key <strong>without</strong> it receives <code>403</code> with error code <code>ANALYSIS_GRANT_REQUIRED</code> on an operation the grant admits. Every other refusal of a read-only key keeps <code>AUTH_FORBIDDEN</code>. Both produce the denied-request audit event above.</li>
+</ul>
+<p><strong>What the grant admits.</strong> On an installation that offers the grant, a read-only key that holds it reaches these nineteen operations beside the observation operations above, and nothing else:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Answers</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>GET /topology/path</code></td>
+<td>The path between two devices, or to a prefix</td>
+<td>Any</td>
+</tr>
+<tr>
+<td><code>GET /topology/rib</code>, <code>GET /devices/{deviceID}/rib</code></td>
+<td>The computed routing table of a router</td>
+<td>Any</td>
+</tr>
+<tr>
+<td><code>GET /topology/spf-tree</code></td>
+<td>The shortest-path tree of a router in one area</td>
+<td>Any</td>
+</tr>
+<tr>
+<td><code>GET /topology/local-repair</code></td>
+<td>The repair path around a failed link or node</td>
+<td>Any</td>
+</tr>
+<tr>
+<td><code>GET /topology/diff</code></td>
+<td>What changed in the topology between two times</td>
+<td>Any</td>
+</tr>
+<tr>
+<td><code>GET /diagnostics/ip-conflicts</code>, <code>/diagnostics/spof</code>, <code>/diagnostics/stability</code>, <code>/diagnostics/timer-consistency</code>, <code>/diagnostics/best-practices</code>, <code>/diagnostics/asymmetric-costs</code></td>
+<td>The six diagnostics</td>
+<td>Any</td>
+</tr>
+<tr>
+<td><code>GET /reports/dependencies</code></td>
+<td>The dependency report</td>
+<td>Any</td>
+</tr>
+<tr>
+<td><code>POST /simulation/evaluate</code></td>
+<td>The impact of a scenario of failures and changes</td>
+<td>Any</td>
+</tr>
+<tr>
+<td><code>POST /simulation/path</code></td>
+<td>A path under such a scenario</td>
+<td>Any</td>
+</tr>
+<tr>
+<td><code>POST /reports/dependency-impact</code></td>
+<td>The detail of one scenario of the dependency report</td>
+<td>Any</td>
+</tr>
+<tr>
+<td><code>POST /simulation/failure-assessment</code></td>
+<td>Every link, node or BGP session failed in turn</td>
+<td>Engineer or admin</td>
+</tr>
+<tr>
+<td><code>POST /simulation/path-batch</code>, <code>POST /simulation/evaluate-batch</code></td>
+<td>Up to 50 paths under one scenario, or up to 10 scenarios on one topology (<a href="api-simulation-engineering-mode.html#batch-analysis">Batch Analysis</a>)</td>
+<td>Any</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>They write nothing.</strong> The six <code>POST</code> operations take their question in the body because it does not fit a query string. Each computes from the stored network and stores nothing: no scenario is saved, nothing is sent to a device, to the poller or to another user. <code>POST</code> is not a write marker here, and <code>GET</code> is not a grant: the policy lists operations, not methods.</li>
+<li><strong>The role still applies.</strong> The failure assessment needs the engineer or admin role, for a key as for a session: a read-only key whose effective role is operator gets <code>403</code> (<code>insufficient permissions</code>) there, with or without the grant.</li>
+<li><strong>The answer does not depend on the caller.</strong> A read-only key gets what a session gets for the same request; no field is added or withheld by role or by restriction.</li>
+<li><strong>Not admitted, with or without the grant</strong> (<code>403 AUTH_FORBIDDEN</code>): saved scenarios (<code>/simulation-scenarios</code>), the simulation bundle (<code>GET /simulation/bundle</code>), the traffic boost, exports (<code>/devices/export</code>, <code>/export/visio</code>), the topology graph, <code>/reports/stability</code>, <code>/reports/bgp-security</code> and the BGP history analyses (<code>/bgp/history/*</code>).</li>
+<li>The <a href="api-analysis-admission.html#analysis-admission">analysis admission</a> budget counts these requests against the key, and the thirteen reads refuse the inputs listed under <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">Strict scope on observation reads</a>.</li>
+<li><strong>In the OpenAPI file.</strong> The OpenAPI file of an edition that offers the grant describes these nineteen operations beside the observation operations: the parameters of each read, the request body of each <code>POST</code>, the answer of every status, and an example request with its answer. The schemas follow the server&#39;s own request and response types, and the examples are answers of the server on one small network. An edition that does not offer the grant describes the observation operations alone.</li>
+<li><strong>Access in the OpenAPI file.</strong> An operation a read-only key can reach carries <code>x-osprey-access</code>: <code>observe</code> when every read-only key is admitted, <code>analyze</code> when the key also needs the analysis grant. The version operation needs no key and carries no tier. <code>x-osprey-read-only</code> remains for existing clients: <code>true</code> where every read-only key is admitted, <code>false</code> where the grant is needed. Neither says anything about roles: the role an operation requires is in its description. From 1.5.0 every operation that needs a key also carries <code>x-osprey-network-binding</code>, what it does for a <a href="api-api-keys.html#network-bound-api-keys">network-bound key</a>: <code>global</code> (no network data), <code>filtered</code> (its own networks only), <code>path</code> (the network or object in the path must be its own), <code>scope</code> (exactly one of the selectors listed in <code>x-osprey-network-scope</code>), <code>refused</code> (<code>403 NETWORK_BINDING_UNSUPPORTED</code>) or <code>not_offered</code> (the analysis grant). The generator reads both from the server&#39;s binding table, so the file cannot drift from it.</li>
+<li><strong>Agent catalogue.</strong> <code>agent-catalog.json</code>, next to <code>openapi.json</code>, is a compact reading of the same file for agents: per operation its id, method, path, access tier, network binding, parameters, body, answer schema, statuses, the fields of the answer whose meaning the file states, and the operations its links lead to; with what each identifier names and the error codes. Read the details in <code>openapi.json</code>.</li>
+</ul>
+</main></html>
