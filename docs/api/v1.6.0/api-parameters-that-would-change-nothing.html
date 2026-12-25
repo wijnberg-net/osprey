@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Parameters that would change nothing — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="parameters-that-would-change-nothing">Parameters that would change nothing</h3><p>Available from 1.6.0 on installations that advertise <code>api.parameter_refusal</code> in
+<a href="api-api-capabilities.html#api-capabilities"><code>/capabilities</code></a>. For every <code>GET</code> a read-only key can reach
+and for every caller, the requests below answer <code>400</code> with code <code>VALIDATION_ERROR</code>
+and the parameter in <code>field</code>. Older installations answer them with <code>200</code> and nothing
+in that answer says so.</p>
+<ul>
+<li><strong>A time the read does not take.</strong> Not every read has history. <code>at</code>, <code>from</code>,
+<code>to</code>, <code>period</code>, <code>start</code>, <code>end</code>, <code>since</code> or <code>until</code> on a read that does not list
+it was ignored, and the answer was the network of now. When the read takes
+another time parameter, the message names it.</li>
+<li><strong>A value outside a closed set.</strong> <code>type</code> and <code>entity_type</code> of the events,
+<code>severity</code>, <code>state</code>, <code>peer_type</code>, <code>af</code> and <code>match</code>, and <code>sort</code>, <code>sort_dir</code> and
+<code>search_mode</code> of the lists. An unknown filter value matched nothing, which read
+as &quot;nothing happened&quot; or &quot;no session is down&quot;; an unknown <code>sort</code> or <code>sort_dir</code>
+gave the default order. The message names the values that exist. The same goes
+for a <code>router_id</code> of events and alerts that is a name instead of a router ID,
+for a <code>network</code> that is no prefix, and for a <code>search</code> with <code>search_mode=regex</code>
+that is no RE2 expression, which was searched as text.</li>
+<li><strong>A page or size that is no number</strong>, on every <code>GET</code> with a sign-in: <code>limit</code>,
+<code>lsa_limit</code>, <code>cap</code>, <code>buckets</code>, <code>presence_buckets</code>, <code>top_origins</code> and <code>hours</code> are
+whole numbers from 1; <code>offset</code> and <code>lsa_offset</code> are from 0. Anything else gave the default,
+so a client that walked the pages could read the first page again and again. A
+value above the maximum of a read is capped or refused, as the read states.</li>
+<li><strong>A body field an analysis does not have</strong>, at any depth, on
+<code>POST /simulation/evaluate</code>, <code>/simulation/path</code>, <code>/simulation/failure-assessment</code>
+and <code>/reports/dependency-impact</code>. It was ignored: with <code>time</code> instead of <code>at</code>
+the answer was about the network of now. The two batches always refused it.</li>
+</ul>
+<pre><code class="language-json">{&quot;error&quot;: {&quot;code&quot;: &quot;VALIDATION_ERROR&quot;, &quot;message&quot;: &quot;at is not a parameter of this read: it has no history and answers the state of now&quot;, &quot;field&quot;: &quot;at&quot;}}
+{&quot;error&quot;: {&quot;code&quot;: &quot;VALIDATION_ERROR&quot;, &quot;message&quot;: &quot;state must be one of up, down&quot;, &quot;field&quot;: &quot;state&quot;}}
+</code></pre>
+<p>An empty value still counts as absent. A well-formed identifier that names nothing
+recorded is a <code>404</code> (<a href="api-unknown-objects.html#unknown-objects">Unknown objects</a>), and unknown parameter
+names that ask for no time stay ignored.</p>
+<hr>
+</main></html>

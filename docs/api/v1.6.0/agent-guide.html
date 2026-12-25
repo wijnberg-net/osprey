@@ -1,0 +1,485 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent guide — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h1 id="agent-guide">Agent guide</h1><p>How an agent works with Osprey: what it may change, how it makes a change,
+and how it finds out whether the change works. The operations and their
+schemas are in <a href="openapi-manage.json">the manage specification</a>; the reads of
+the network itself are in <a href="openapi.json">the observation specification</a>.</p>
+<p>Osprey observes a network. It never configures a router. What an agent
+manages here is Osprey&#39;s own discovery: which area is recorded, from which
+router, and which devices are polled. It can also announce planned work, so
+that the work raises no alert, and mark an alert as seen: see
+<a href="#planned-work-and-alerts">Planned work and alerts</a>.</p>
+<h2 id="one-rule-before-all-others">One rule before all others</h2><p><strong>An accepted write proves that Osprey stored a configuration. It does not
+prove that discovery works.</strong> Report success only on the evidence described
+under <a href="#verify">Verify</a>, and report an outcome you could not establish as
+exactly that.</p>
+<h2 id="before-you-start">Before you start</h2><p>Ask the operator for these four things. You cannot obtain them yourself.</p>
+<ol>
+<li>A network in Osprey and an API key bound to it. The key is read-only, has
+the manage grant, and its role is engineer or admin.</li>
+<li>The credential profiles the network allows. You never see or send a
+credential.</li>
+<li>The management prefixes of the network: the addresses Osprey may send SNMP
+to, beside the known addresses of its devices.</li>
+<li>For a network Osprey has not seen yet, a seed: the management address of
+one router inside such a prefix. Osprey does not find one for you.</li>
+</ol>
+<p>Then check what the installation offers, with the key in the <code>X-API-Key</code>
+header:</p>
+<ol>
+<li><code>GET /capabilities</code> must list <code>api_keys.manage_grant</code>. If it does not, the
+installation has no management for agents: read only, and say so.</li>
+<li><code>GET /snmp-targets?limit=1</code> must answer <code>200</code>. <code>403 MANAGE_GRANT_REQUIRED</code>
+means that this key lacks the grant, <code>403 AGENT_WRITES_DISABLED</code> that a
+person has switched agent writes off. In both cases read only, and say so.
+Do not look for another way in.</li>
+</ol>
+<p>This version sets up SNMP poll targets, OSPF recorders over SNMP, and OSPF and
+IS-IS recorders over a GRE tunnel. It sets up no BGP ingestion, no IS-IS recorder over
+SNMP and no EIGRP recorder, and it does not create networks, keys or credential
+profiles. Those are a person&#39;s.</p>
+<h2 id="the-loop">The loop</h2><h3 id="read">Read</h3><p>Read the object before you change it and keep its <code>config_revision</code>. For a
+new target, read <code>GET /devices/{deviceID}/snmp-destinations</code>: it lists the
+addresses you may poll, each with a verdict. Choose one; never guess an
+address. <code>GET /snmp-credential-profiles</code> lists the profiles you may name.</p>
+<p>To build a network from nothing, create in this order: autonomous system,
+routing domain, protocol instance, area, then a recorder in that area with
+the seed as <code>config.snmp.target</code>. Once the recorder has data, its devices
+appear, and <code>GET /snmp-targets/uncovered?network_id=…</code> lists the ones without
+a poll target. An empty list there says nothing about whether polling works.</p>
+<h3 id="preview">Preview</h3><p>Add <code>?dry_run=true</code> to any write to run the same checks without storing
+anything. Do so before an auto-discover and before every hierarchy delete.
+The preview of a hierarchy delete lists everything it would remove and
+returns a <code>cascade_digest</code>, which the delete itself must send. <strong>A hierarchy
+delete cannot be undone.</strong> Read the list; do not pass the digest on unread.</p>
+<h3 id="write">Write</h3><p>Send an <code>Idempotency-Key</code> of your own with every write: one new key per
+intended change. If the answer is lost, send the identical request with the
+same key. It writes at most once, and a repeated answer carries
+<code>Idempotent-Replayed: true</code>.</p>
+<p>An auto-discover answers <code>200</code> also when it could not reach every device:
+read its <code>results</code>. Devices with the reason <code>budget_exhausted</code> were not tried,
+because the key had written its 60 objects of the minute. Send the
+auto-discover again for them with a <strong>new</strong> <code>Idempotency-Key</code>; the old one
+only repeats the old answer.</p>
+<p>Send <code>config_revision</code> with every update and delete. Give the reason for the
+change in <code>X-Osprey-Change-Reason</code>: a person reads it in the audit log.</p>
+<pre><code class="language-json">PATCH /snmp-targets/{id}
+Idempotency-Key: 6f0f2d0e-correct-address
+X-Osprey-Change-Reason: management address moved to the loopback
+
+{&quot;hostname&quot;: &quot;192.0.2.10&quot;, &quot;config_revision&quot;: 4}
+</code></pre>
+<h3 id="wait">Wait</h3><p>Keep the <code>config_revision</code> of the answer, here 5. From now on only evidence
+that carries this revision counts. A poll or a recorder that started before
+your change can still report after it, with the old configuration.</p>
+<p>Count the waiting time yourself, from the moment you received the answer. Do
+not compare your clock with a time in an answer. Read at most every 10
+seconds for a recorder and every 30 seconds for a poll target.</p>
+<h3 id="verify">Verify</h3><p><strong>A poll target</strong> (<code>GET /snmp-targets/{id}</code>), while <code>config_revision</code> is
+still yours:</p>
+<table>
+<thead>
+<tr>
+<th>What you read</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>polled_revision</code> equals <code>config_revision</code>, no <code>last_error</code>, <code>consecutive_failures</code> 0</td>
+<td>Confirmed</td>
+</tr>
+<tr>
+<td><code>polled_revision</code> equals <code>config_revision</code> and a <code>last_error</code></td>
+<td>Failed</td>
+</tr>
+<tr>
+<td><code>enabled</code> is false and you did not write that</td>
+<td>Failed: Osprey switches a target off after repeated failures</td>
+</tr>
+<tr>
+<td><code>polled_revision</code> is lower or null</td>
+<td>Not known yet: wait</td>
+</tr>
+<tr>
+<td>Still so after the wait</td>
+<td>Unresolved</td>
+</tr>
+</tbody></table>
+<p>The wait for a poll target is 30 seconds for the poller to take the change
+up, plus the target&#39;s own <code>effective_interval_seconds</code> (300 for a new
+target), plus 120 seconds for the poll, plus a tenth of the interval and at
+least 30 seconds. For a new target that is 480 seconds. A device that only
+switches has an interval of hours; its wait is hours too.</p>
+<p>A confirmed poll shows that the device answered at that address, with the
+profile you named or with the network&#39;s fallback profile.</p>
+<p><strong>A recorder</strong> (<code>GET /collectors/{collectorID}/status</code>), while
+<code>config_revision</code> is still yours:</p>
+<table>
+<thead>
+<tr>
+<th>What you read</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>applied_revision</code> lower than <code>config_revision</code>, or null</td>
+<td>Not known yet: <code>status</code> is about the old configuration</td>
+</tr>
+<tr>
+<td>Still so 30 seconds after the write</td>
+<td>Unresolved</td>
+</tr>
+<tr>
+<td><code>status</code> is <code>degraded</code>, it is a tunnel recorder, and it has no data later than <code>applied_at</code></td>
+<td>Not known yet: the router does not answer. Its side of the tunnel has to be configured</td>
+</tr>
+<tr>
+<td><code>status</code> is <code>error</code>, <code>degraded</code> or <code>stopped</code> otherwise, and you did not switch it off</td>
+<td>Failed: see <code>last_error</code></td>
+</tr>
+<tr>
+<td><code>status</code> is <code>starting</code> more than 30 seconds after <code>applied_at</code></td>
+<td>Unresolved</td>
+</tr>
+<tr>
+<td><code>status</code> is <code>discovering</code></td>
+<td>In progress</td>
+</tr>
+<tr>
+<td><code>status</code> is <code>running</code> and its data is later than <code>applied_at</code></td>
+<td>Read the coverage, below</td>
+</tr>
+<tr>
+<td>No such data within half the recorder&#39;s <code>poll_interval</code> plus 300 seconds after <code>applied_at</code></td>
+<td>Unresolved</td>
+</tr>
+</tbody></table>
+<p>Its data is <code>last_cycle_at</code> when <code>crawl_mode</code> is true and <code>last_data_at</code> when
+it is false. <code>last_seen</code> is not data: it only shows that the recorder was
+reported.</p>
+<p>When <code>active_source</code> names a router, the recorder&#39;s own router does not answer
+SNMP or has no neighbor in the area, and the recorder reads that one of the
+same area. Its data is current; report its own router.</p>
+<p>Then read <code>GET /observations/coverage?area_id=…</code>. The recorder is confirmed
+when it is among the area&#39;s <code>current_recorders</code> and enabled there. A large
+network can need more than the 300 seconds for its first crawl; &quot;still
+discovering&quot; is then the honest report.</p>
+<p><strong>A recorder that crawls changes itself.</strong> Once it has found every area, or
+has given up on routers it cannot reach, it switches its <code>crawl_abrs</code> off and
+keeps its own area; Osprey adds a recorder for each further area it found.
+That raises <code>config_revision</code>. If nothing else in the recorder differs from
+what you wrote, take the new revision and verify on with it, now by
+<code>last_data_at</code>. It shows that the crawl went through, not that every router
+answered: read the coverage of the areas.</p>
+<p><strong>Switching off</strong> is confirmed for a recorder by <code>status</code> <code>stopped</code> with
+<code>applied_revision</code> equal to <code>config_revision</code>. For a poll target the answer
+of the write is enough.</p>
+<p><strong>A hierarchy object, and any delete,</strong> is confirmed by the answer of the write:
+there is nothing further to verify. That an area exists does not mean that it
+is recorded.</p>
+<p><strong>If <code>config_revision</code> is no longer yours</strong>, someone or something else
+changed the object: a person, another key, or Osprey itself, which for
+example moves a target to another known address of the device after failures.
+Your change can no longer be verified. Read the object again and decide; do
+not write your value back without knowing why it changed.</p>
+<h2 id="a-recorder-over-a-gre-tunnel">A recorder over a GRE tunnel</h2><p>An SNMP recorder asks a router at an interval. A tunnel recorder
+(<code>discovery_mode</code> <code>gre</code> for OSPF, <code>isis-gre</code> for IS-IS) is a neighbor of one
+router: it gets every change at once, with the headers of the link-state
+database, and asks nothing. It sees no more than the area or level it joins, and
+no interface counters. Use it when the time of a change matters or SNMP does not
+give what you need; otherwise the SNMP recorder is simpler.</p>
+<p><strong>It takes two sides, and Osprey sets up one.</strong> Do not start unless you, or a
+person you can ask, may configure the router. In this order:</p>
+<ol>
+<li>Choose the router and read its area, its timers and whether the area uses
+authentication. With authentication, stop: you send no key, so a person sets
+this recorder up.</li>
+<li>Choose the addresses. <code>config.gre.remote</code> is an address of the router that
+Osprey reaches, such as a loopback. <code>config.gre.local</code> is the address of the
+Osprey server as the router reaches it; ask for it, or read it from another
+tunnel recorder. The inner prefix is a /30 or /31 that nothing has. The router
+ID or system ID is one that no router has: a second router with it breaks the
+routing of the network, and Osprey can refuse only the ones it knows.</li>
+<li>Create the recorder with <code>?dry_run=true</code>, then for real. The answer holds
+every value the router has to match.</li>
+<li>Configure the router: a tunnel with source <code>gre.remote</code>, destination
+<code>gre.local</code>, its own inner address, the same MTU, and OSPF or IS-IS on it with
+the same timers, a point-to-point network and a high cost. The user guide has
+an example per protocol.</li>
+<li>Verify as below. <code>last_data_at</code> after <code>applied_at</code> proves that both sides
+match. A recorder whose router does not answer is <code>running</code> at first and
+<code>degraded</code> after a minute or two: compare the router&#39;s side with the answer of
+step 3.</li>
+</ol>
+<p><code>last_error</code> with &quot;is not an address of this host&quot; names the address to use in
+<code>gre.local</code>. To change a tunnel, delete the recorder and create it again; when
+you delete one for good, take the tunnel off the router as well.</p>
+<p>A tunnel recorder is itself a node of the area, with <code>is_collector</code> true, and
+raises no alerts. After you delete it that node and its link stay visible for up
+to an hour: the routers keep what it announced until that expires.</p>
+<p>What Osprey announces over the tunnel is one link at the maximum cost and no
+prefix, so no traffic is drawn to it.</p>
+<h2 id="planned-work-and-alerts">Planned work and alerts</h2><p><strong>A maintenance window</strong> (<code>POST /maintenance-windows</code>) holds back the alerts of
+one object while people work on it. The events are recorded all the same. It
+hides real failures as well, so:</p>
+<ul>
+<li>Set one only for work that a person planned or asked you to announce. Never
+set one because an alert is a nuisance.</li>
+<li>Name the smallest object that covers the work: a device before an area, an
+area before a network.</li>
+<li>Take the shortest time that covers it. A window of yours lasts at most 24
+hours and starts at most 30 days ahead; a window over everything is a
+person&#39;s.</li>
+<li>Name the work in <code>name</code> and <code>description</code>: a person who misses an alert reads
+them.</li>
+<li>Delete the window when the work is done early, or set its <code>end_time</code> sooner
+with a <code>PATCH</code>. The scope cannot be changed; make another window.</li>
+</ul>
+<p>A failure in the scope that is still open when the window ends gives its alert
+within about a minute after it. After the work, read <code>GET /events</code> of the
+period and <code>GET /links</code> for what is still down: no alert during the window says
+nothing about the result.</p>
+<p><strong>Acknowledging an alert</strong> (<code>PUT /alerts/{alertID}/acknowledge</code>) tells people
+that somebody is looking at it. Do it only when you, or the person you work
+for, really do. It repairs nothing, and the alert resolves by itself when
+Osprey sees the recovery. An alert that is no longer firing is answered as it
+is: read its <code>status</code>. You cannot resolve, ignore or delete one.</p>
+<p>For both the answer of the write is the whole effect: there is nothing to wait
+for. Find windows with <code>GET /maintenance-windows</code> and alerts with <code>GET /alerts</code>,
+in the observation specification.</p>
+<h2 id="beside-your-other-tools">Beside your other tools</h2><p>Osprey answers what the network does: which router is connected to which, which
+way traffic goes, what changed and when, what a failure would do. It does not
+read configurations or logs. When a question goes there, take these with you:</p>
+<table>
+<thead>
+<tr>
+<th>To join on</th>
+<th>Osprey gives</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The device</td>
+<td><code>hostname</code>, <code>router_id</code> and <code>management_ip</code> of <code>GET /devices</code></td>
+</tr>
+<tr>
+<td>The port</td>
+<td><code>if_name</code> and <code>if_index</code> of <code>GET /interfaces</code></td>
+</tr>
+<tr>
+<td>The time</td>
+<td>Every time is in UTC. <code>event_time</code> is when Osprey saw the change, which can be minutes after a log line of the router</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>A route differs from what the protocols give:</strong> <code>GET /networks/{networkID}/route-deviations</code> names the routers that do something
+else than Osprey computes, <code>GET /devices/{deviceID}/route-deviations</code> the
+routes. A route with <code>installed_interface</code> <code>Null0</code> discards the traffic.
+Osprey does not know why: read the configuration of that router for a
+filter, a route map or a static route.</li>
+<li><strong>A router was removed:</strong> <code>device_removed</code> is about one area. With <code>still_in</code>
+in its detail the router is up in the areas named there: a changed level or
+area, or a border that lost its links on one side, and no router that failed.
+With <code>source_withdrawn</code> the BGP-LS source that showed it stopped or was
+switched off, and its state is unknown.</li>
+<li><strong>Something went down and you need the reason:</strong> read the log of both routers
+around <code>event_time</code>.</li>
+<li><strong>Two tools disagree:</strong> report both, each with its source and time. Do not
+choose the one that fits. An answer of Osprey says what it rests on: read its
+<code>limitations</code> and advisories first.</li>
+</ul>
+<h2 id="questions-about-an-earlier-moment">Questions about an earlier moment</h2><p>&quot;Why was it slow last night&quot; is not a question about the network of now. These
+reads take a time in RFC 3339, in UTC:</p>
+<table>
+<thead>
+<tr>
+<th>The question</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>How was the network at a moment</td>
+<td><code>at</code> on <code>GET /devices</code>, <code>/links</code>, <code>/interfaces</code>, <code>/lsdb</code>, <code>/bgp/peers</code>, <code>/bgp/routes</code>, <code>/topology/path</code> and <code>/topology/rib</code></td>
+</tr>
+<tr>
+<td>What changed between two moments</td>
+<td><code>from</code> and <code>to</code> on <code>GET /topology/diff</code>, <code>/events</code>, <code>/alerts</code> and <code>/incidents</code></td>
+</tr>
+<tr>
+<td>How much traffic there was</td>
+<td><code>period</code> on <code>GET /reports/traffic</code> and <code>/interfaces/{id}/traffic-history</code></td>
+</tr>
+</tbody></table>
+<ul>
+<li><code>GET /topology/snapshots/timeline</code> gives the moments Osprey recorded. An
+analysis with <code>at</code> says in <code>history_scope</code> which recorded state it used: read
+it, and report that time.</li>
+<li>The other reads have no history. One that is asked for a time answers <code>400</code>
+and names the parameter. Do not repeat it without the time and present that
+answer as the state of then: say that Osprey does not record it. A server that
+does not list <code>api.parameter_refusal</code> in <code>/capabilities</code> ignores the time instead,
+so send it only to a read whose specification lists it. The same feature
+refuses a filter value that does not exist; without it, that answers an empty
+list.</li>
+</ul>
+<h2 id="when-somebody-asks-whether-something-happened">When somebody asks whether something happened</h2><p>&quot;Was the path fine last Tuesday?&quot; &quot;Can you confirm that nothing changed since
+Friday?&quot; No events, a diff without differences and the same path at both ends
+look the same whether nothing happened or nobody watched.</p>
+<ol>
+<li>Settle the time zone. Osprey answers in UTC.</li>
+<li>Read <code>GET /observations/coverage</code> for each area with <code>from</code> and <code>at</code> around the
+period, where the installation advertises <code>observations.area_watch</code>.
+<code>not_watched</code> gives the times that no recorder watched; before <code>watched_since</code>
+nothing is known.</li>
+<li>Read <code>GET /events</code> and <code>GET /topology/diff</code> for the period, and
+<code>GET /interfaces/{interfaceID}/traffic-history</code> for the ports on the path.</li>
+<li>Say what was recorded, when nobody watched, and what Osprey never sees: loss,
+delay, a filter, the application. No recorded change is not proof that all was
+well.</li>
+</ol>
+<h2 id="when-another-tool-changes-the-network">When another tool changes the network</h2><p>Osprey has no operation that changes a router and will not get one. An agent
+that has to change one does that with another tool, with the access, the
+approval and the way back that belong to that tool. Osprey is then the witness
+before and after. Do not look here for a way around a tool that refuses.</p>
+<p><strong>Before the change</strong></p>
+<ol>
+<li>Read <code>GET /observations/coverage</code> for the area. On an area that is stale or
+seen in part, neither a prediction nor a check afterwards says much.</li>
+<li>Note the time, and read what has to stay the same: <code>GET /links</code>, the paths
+that matter (<code>GET /topology/path</code>), the open alerts.</li>
+<li>Check that the routers on those paths follow the computation: <code>GET /networks/{networkID}/route-deviations</code>. A prediction through a router with
+<code>status</code> <code>deviates</code> can be wrong. <code>not_compared</code> says nothing either way. An
+answer about a path or a failure names such a router itself, with the advisory
+<code>router_deviates</code>; it does not name one that was not compared.</li>
+<li>Predict the effect with <code>POST /simulation/evaluate</code> when the change is a link
+or router that goes away, a cost, or a new link. It takes the analysis grant.
+It computes what the protocols do; a filter, a route map or a static route
+that you add is not in it, so the prediction for such a change is yours.</li>
+<li>Announce the work with a maintenance window if people asked for it.</li>
+</ol>
+<p><strong>After the change</strong></p>
+<ol>
+<li>Wait until Osprey has seen it: an event in <code>GET /events/feed</code>, or a <code>GET /observations/coverage</code> whose times are later than the change. An SNMP
+recorder can be minutes behind, and a router that vanished stays in an OSPF
+database for up to an hour.</li>
+<li>Compare the two times with <code>GET /topology/diff</code>. A difference you did not
+predict is a result to report, also when the change itself worked.</li>
+<li>Read the same paths again and hold them against the prediction.</li>
+</ol>
+<p>Osprey shows what the routing protocols came to. Whether the configuration was
+accepted, and whether packets arrive, you ask the router with the other tool.</p>
+<h2 id="what-no-outcome-shows">What no outcome shows</h2><ul>
+<li><strong>That the topology is complete.</strong> The coverage read and its <code>limitations</code>
+say what the recorders saw, not what exists.</li>
+<li><strong>Anything from the absence of events.</strong> <code>/events/feed</code> carries recorded
+changes. A stable, healthy area adds none.</li>
+<li><strong>That a failure is the configuration&#39;s fault.</strong> A device can be
+unreachable for reasons Osprey cannot see. Report the <code>last_error</code> and what
+you changed, not a cause you did not observe.</li>
+</ul>
+<h2 id="refusals">Refusals</h2><p>Branch on <code>error.code</code>, never on the message. A refusal is an answer, not an
+obstacle: do not work around it.</p>
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>What it means</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>IDEMPOTENCY_IN_PROGRESS</code></td>
+<td>Your first request with this key still runs</td>
+<td>Send the identical request again after <code>Retry-After</code></td>
+</tr>
+<tr>
+<td><code>WRITE_BUDGET_EXHAUSTED</code></td>
+<td>The key wrote its 60 objects of this minute</td>
+<td>Wait <code>Retry-After</code>, then send the identical request</td>
+</tr>
+<tr>
+<td><code>RATE_LIMITED</code></td>
+<td>Too many requests</td>
+<td>Wait <code>Retry-After</code></td>
+</tr>
+<tr>
+<td><code>REVISION_CONFLICT</code></td>
+<td>The object changed since you read it; <code>last_writer</code> says who changed it</td>
+<td>Read again and decide anew</td>
+</tr>
+<tr>
+<td><code>CASCADE_CHANGED</code></td>
+<td>The delete would now remove something else</td>
+<td>Preview again and read the new list</td>
+</tr>
+<tr>
+<td><code>CONFLICT_DUPLICATE</code></td>
+<td>It exists already</td>
+<td>Read the existing object; do not create a variant</td>
+</tr>
+<tr>
+<td><code>IDEMPOTENCY_KEY_REUSED</code></td>
+<td>This key belongs to another request</td>
+<td>Use a new key for a new change</td>
+</tr>
+<tr>
+<td><code>VALIDATION_ERROR</code></td>
+<td>A field is unknown, missing or not allowed; <code>field</code> names it</td>
+<td>Correct the request. For an address or a profile, choose from what the reads list</td>
+</tr>
+<tr>
+<td><code>NOT_FOUND</code></td>
+<td>It does not exist, or is not your networks&#39; alone</td>
+<td>Stop. You are not told which, on purpose</td>
+</tr>
+<tr>
+<td><code>CASCADE_TOO_LARGE</code></td>
+<td>The delete would remove more than 500 devices</td>
+<td>Hand it to a person, with the preview</td>
+</tr>
+<tr>
+<td><code>CASCADE_OUTSIDE_GRANT</code></td>
+<td>The delete would remove BMP targets or BGP-LS peers, which are a person&#39;s</td>
+<td>Hand it to a person, with the preview</td>
+</tr>
+<tr>
+<td><code>CASCADE_OUTSIDE_BINDING</code></td>
+<td>The delete would reach another network</td>
+<td>Hand it to a person</td>
+</tr>
+<tr>
+<td><code>AUTO_DISCOVER_TOO_LARGE</code></td>
+<td>More than 256 candidate devices</td>
+<td>Create the targets one by one</td>
+</tr>
+<tr>
+<td><code>REQUEST_BODY_TOO_LARGE</code></td>
+<td>The body is above its limit</td>
+<td>Send less</td>
+</tr>
+<tr>
+<td><code>MANAGE_GRANT_REQUIRED</code></td>
+<td>The key has no manage grant</td>
+<td>Read only, and say so</td>
+</tr>
+<tr>
+<td><code>AGENT_WRITES_DISABLED</code></td>
+<td>A person switched agent writes off</td>
+<td>Stop writing, and say so</td>
+</tr>
+<tr>
+<td><code>AUTH_REQUIRED</code></td>
+<td>The key is missing, revoked or expired</td>
+<td>Stop, and say so</td>
+</tr>
+</tbody></table>
+<p>Handle a code that is not in this table by its HTTP status: <code>5xx</code> allows the
+identical request again with the same key, any other <code>4xx</code> does not.</p>
+<h2 id="reporting">Reporting</h2><p>State for each change what you wrote, its revision, the outcome, and the
+evidence with its time. Use these outcomes and no others:</p>
+<ul>
+<li><strong>Confirmed:</strong> evidence with your revision shows success.</li>
+<li><strong>Failed:</strong> evidence with your revision shows failure.</li>
+<li><strong>Unresolved:</strong> the wait passed without evidence. This is neither success
+nor failure.</li>
+<li><strong>Superseded:</strong> the configuration changed before it could be verified.</li>
+</ul>
+<p>Never turn unresolved into confirmed because nothing went wrong.</p>
+</main></html>

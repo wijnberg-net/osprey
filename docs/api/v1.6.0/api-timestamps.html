@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Timestamps — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="timestamps">Timestamps</h3><p>All timestamps are RFC3339 strings in UTC (e.g., <code>&quot;2024-01-01T12:00:00Z&quot;</code>). Stored as PostgreSQL <code>TIMESTAMPTZ</code>.</p>
+<p><strong>The zero time.</strong> Inside Osprey <code>0001-01-01T00:00:00Z</code> stands for no time. A
+request that names it — in any offset, or a time that becomes it at microsecond
+precision — as a point in time is refused with <code>400</code> before anything is read:
+<code>at</code> on every historical read and analysis (with <code>VALIDATION_ERROR</code> and
+<code>field: &quot;at&quot;</code> on the analysis routes), <code>rank_at</code>, and the <code>from</code> and <code>to</code> of a
+topology comparison. So is an upper bound <code>to</code> (<code>presence_to</code>) on the routes
+that read a zero one as no bound: the event, incident and alert feeds, the BGP
+history windows, the audit log and SSH sessions. Earlier versions answered such
+an <code>at</code> live, and such a <code>to</code> without an upper bound. A lower bound <code>from</code> at
+the zero time keeps meaning no lower bound, which is the same answer.</p>
+</main></html>

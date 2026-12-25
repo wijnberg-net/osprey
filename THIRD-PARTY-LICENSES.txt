@@ -99,7 +99,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-  github.com/boombuler/barcode v1.1.1
+  github.com/boombuler/barcode v1.2.0
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -154,7 +154,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-  github.com/coder/websocket v1.8.16
+  github.com/coder/websocket v1.8.17
   License: ISC
 --------------------------------------------------------------------------------
 
@@ -1203,7 +1203,7 @@ Apache License
    limitations under the License.
 
 --------------------------------------------------------------------------------
-  github.com/klauspost/compress v1.20.5
+  github.com/klauspost/compress v1.21.0
   License: Apache-2.0
 --------------------------------------------------------------------------------
 
@@ -4208,7 +4208,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-  golang.org/x/crypto v0.61.0
+  golang.org/x/crypto v0.62.0
   License: BSD-3-Clause
 --------------------------------------------------------------------------------
 
@@ -4547,7 +4547,7 @@ limitations under the License.
 ================================================================================
 
 --------------------------------------------------------------------------------
-  @tanstack/react-virtual 3.14.34
+  @tanstack/react-virtual 3.15.4
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -4574,7 +4574,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-  @tanstack/virtual-core 3.20.0
+  @tanstack/virtual-core 3.22.2
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -4842,7 +4842,7 @@ SOFTWARE.
 ================================================================================
 
 --------------------------------------------------------------------------------
-  @babel/parser 8.1.7
+  @babel/parser 8.1.9
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -4867,7 +4867,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-  @playwright/test 1.66.0
+  @playwright/test 1.66.1
   License: Apache-2.0
 --------------------------------------------------------------------------------
 
@@ -5241,7 +5241,7 @@ MIT License
     SOFTWARE
 
 --------------------------------------------------------------------------------
-  @types/react 19.3.3
+  @types/react 19.3.4
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -5468,7 +5468,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 --------------------------------------------------------------------------------
-  marked 18.4.1
+  marked 18.4.2
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -5545,7 +5545,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-  typescript 7.0.2
+  typescript 7.1.2
   License: Apache-2.0
 --------------------------------------------------------------------------------
 
@@ -5606,7 +5606,7 @@ If the Work includes a "NOTICE" text file as part of its distribution, then any 
 END OF TERMS AND CONDITIONS
 
 --------------------------------------------------------------------------------
-  vite 8.4.2
+  vite 8.4.4
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -6302,36 +6302,6 @@ Repository: https://github.com/Rich-Harris/estree-walker
 > The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 > 
 > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
----------------------------------------
-
-## etag
-License: MIT
-By: Douglas Christopher Wilson, David Björklund
-Repository: https://github.com/jshttp/etag
-
-> (The MIT License)
-> 
-> Copyright (c) 2014-2016 Douglas Christopher Wilson
-> 
-> Permission is hereby granted, free of charge, to any person obtaining
-> a copy of this software and associated documentation files (the
-> 'Software'), to deal in the Software without restriction, including
-> without limitation the rights to use, copy, modify, merge, publish,
-> distribute, sublicense, and/or sell copies of the Software, and to
-> permit persons to whom the Software is furnished to do so, subject to
-> the following conditions:
-> 
-> The above copyright notice and this permission notice shall be
-> included in all copies or substantial portions of the Software.
-> 
-> THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
-> EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-> MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-> IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-> CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-> TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-> SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ---------------------------------------
 

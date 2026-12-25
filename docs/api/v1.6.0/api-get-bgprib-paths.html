@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BGP RIB paths — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="get-bgprib-paths">BGP RIB paths <!-- topic: get-bgprib-paths --></h3><p><code>GET /api/v1/bgp/rib-paths</code></p>
+<p>Every path a router received for one prefix, one row per path a session delivered, the chosen one first: what <code>show ip bgp &lt;prefix&gt;</code> shows. Read-only API keys can use it on installations that advertise <code>api_keys.read_only_bgp_history</code>.</p>
+<p>The attributes are those of the feed. In a feed before policy (<code>bmp_rib_mode</code> <code>adj_rib_in_pre</code> of the session) they are the values before the router&#39;s inbound policy, and a path the router refuses is listed too. <code>own_as_in_path: true</code> (from 1.6) marks a path that holds the AS number of the router itself: a router rejects it as a loop (RFC 4271 §9.1.2) unless it is configured to accept its own AS, and it takes no part in the choice. <code>next_hop_unreachable: true</code> (from 1.6) marks a path whose next hop is a router that the IGP of this router knows and no longer reaches, while no wider route holds its address either: it takes no part in the choice, until there is a way to that router again. A static route of the router itself that it neither redistributes nor announces is not seen, and with one it keeps the path until its session times out. It is told of the present only, not with <code>at</code>. An empty list without a <code>notice</code> says that no monitored session delivers the prefix now; the router can still originate it. From 1.6 a <code>notice</code> with the code <code>bgp_feed_lost</code> says that Osprey does not hear the router over BMP: the paths are the last ones known.</p>
+<p>Each row may include <code>selection_source</code> and <code>selection_limitations</code> for the
+same AS, routing domain, device and exact prefix&#39;s best-path selection. This
+qualifies the selection, not the individual candidate&#39;s feed type. Historical
+reads use best-path provenance at the requested instant, never today&#39;s target
+mode. Missing selected-row evidence emits <code>selection_source_unavailable</code>; it
+is not inferred from <code>is_best</code>. Candidate attributes and <code>path_count</code> are unchanged.</p>
+<p><strong>Auth</strong>: all authenticated roles</p>
+<p><strong>Query params</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Param</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>prefix</code></td>
+<td>CIDR</td>
+<td>Yes</td>
+<td>Exact prefix to look up (e.g. <code>203.0.113.0/24</code>)</td>
+</tr>
+<tr>
+<td><code>device_id</code></td>
+<td>UUID</td>
+<td>Yes</td>
+<td>Selecting device (BMP target perspective)</td>
+</tr>
+<tr>
+<td><code>as_id</code></td>
+<td>UUID</td>
+<td>Yes</td>
+<td>Autonomous system</td>
+</tr>
+<tr>
+<td><code>at</code></td>
+<td>RFC 3339</td>
+<td>No</td>
+<td>Time-travel timestamp. See the historical-mode note below.</td>
+</tr>
+</tbody></table>
+<p>The first three are required.</p>
+<p><strong>Historical mode (<code>at</code>)</strong>: per-peer received-path history exists where full-RIB
+recording (<code>history_mode: &quot;full&quot;</code>) covered the AS at <code>at</code>. The endpoint
+gates on that capability: with coverage it serves the recorded per-peer paths
+from <code>bgp_rib_entry_history</code> (the requested device&#39;s own rows only), with
+<code>first_seen</code> and <code>last_seen</code> both the time since which the path was as shown; without it
+— or when the covered prefix simply had no recorded paths at <code>at</code> — it returns
+an empty <code>paths</code> array, <code>path_count: 0</code>, and a <code>notice</code> explaining why, with its
+code in <code>advisories</code>, rather than returning misleading live data.</p>
+<p><strong>Response</strong>: <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;prefix&quot;: &quot;203.0.113.0/24&quot;,
+  &quot;device_id&quot;: &quot;uuid&quot;,
+  &quot;paths&quot;: [
+    {
+      &quot;peer_id&quot;: &quot;uuid&quot;,
+      &quot;prefix&quot;: &quot;203.0.113.0/24&quot;,
+      &quot;path_id&quot;: 0,
+      &quot;next_hop&quot;: &quot;198.51.100.2&quot;,
+      &quot;as_path&quot;: &quot;65002 65099&quot;,
+      &quot;as_path_len&quot;: 2,
+      &quot;origin&quot;: &quot;igp&quot;,
+      &quot;local_pref&quot;: 100,
+      &quot;med&quot;: 0,
+      &quot;communities&quot;: &quot;65001:100&quot;,
+      &quot;ext_communities&quot;: &quot;RT:65001:100&quot;,
+      &quot;large_communities&quot;: &quot;&quot;,
+      &quot;is_best&quot;: true,
+      &quot;origin_as&quot;: 65099,
+      &quot;igp_metric&quot;: 20,
+      &quot;first_seen&quot;: &quot;2026-03-20T10:00:00Z&quot;,
+      &quot;last_seen&quot;: &quot;2026-03-26T12:00:00Z&quot;,
+      &quot;peer_ip&quot;: &quot;198.51.100.2&quot;,
+      &quot;peer_as&quot;: 65002,
+      &quot;peer_router_id&quot;: &quot;198.51.100.2&quot;
+    }
+  ],
+  &quot;path_count&quot;: 3
+}
+</code></pre>
+<p>The response echoes the requested <code>prefix</code> and <code>device_id</code>, and <code>path_count</code> is the number of entries in <code>paths</code>.</p>
+<p><strong>Errors</strong>: <code>400</code> (<code>VALIDATION_ERROR</code> with <code>field</code>) if <code>prefix</code>, <code>device_id</code> or <code>as_id</code> is missing, given twice or not valid, and for a scope selector this read does not apply. <code>404</code> for an unknown <code>as_id</code> or <code>device_id</code> (<a href="api-unknown-objects.html#unknown-objects">Unknown objects</a>).</p>
+</main></html>

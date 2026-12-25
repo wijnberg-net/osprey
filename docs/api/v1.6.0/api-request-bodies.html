@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Request bodies — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="request-bodies">Request bodies</h3><p>A request body is one JSON value. Anything after it other than white space —
+a second document, a stray character — is refused with <code>400</code> and the route&#39;s
+invalid-body error, and so is a field whose value does not fit its type.
+Earlier versions read the first value and ignored the rest.</p>
+<p><strong>Optional bodies.</strong> Where a route&#39;s body is optional — the reason of
+<code>PUT /alerts/{alertID}/ignore</code>, the layout of <code>POST /export/visio</code>, the proof
+of <code>DELETE /auth/mfa/totp</code> (whose absence is then refused for want of proof)
+— an empty body, or one of white space only, counts as absent. Any other body
+is held to the rule above: before 1.5.0 these three routes went on with the
+first value of an invalid body.</p>
+<p><strong>Patch bodies.</strong> The updates of networks, autonomous systems, routing
+domains, protocol instances and areas write only the fields their body holds.
+A field that is present must fit its type: one that does not (a string for a
+number, an ASN above 4294967295) is refused with <code>400 VALIDATION_ERROR</code>
+naming it in <code>field</code>, and nothing of the body is written. The SCIM <code>PATCH</code>
+refuses such a value in the same way. Before 1.5.0 such a field was skipped
+and the rest written, a <code>200</code> for an edit that was not made.</p>
+<p><strong>Order of the checks.</strong> A request with a body is checked in this order:</p>
+<ol>
+<li>Authentication and the route&#39;s own permission (its roles, an API key&#39;s
+scope) — <code>401</code>, <code>403</code> — and the rate limits (<code>429</code>), before the body is
+read.</li>
+<li>The body, and the resource the path names. A route may look that
+resource up — and check that it belongs to the path and that the caller
+may act on it, such as a layout&#39;s owner (<code>404</code>, <code>403</code>) — before or after
+it checks the body: a request with both an invalid body and an unknown
+resource may be answered <code>400</code> by one route and <code>404</code> by another, so rely
+on neither. The analysis routes check their body before they read any
+recorded state.</li>
+<li>The change. Nothing is written before the body has been decoded and its
+fields checked: a refused body changes nothing.</li>
+</ol>
+</main></html>

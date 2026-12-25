@@ -1,0 +1,203 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Topology Events (Read) — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="topology-events-read">Topology Events (Read)</h3><h4 id="list-events">List Events</h4><pre><code>GET /api/v1/events
+GET /api/v1/events?area_id={areaID}
+GET /api/v1/events?area_id={areaID}&amp;type={eventType}&amp;entity_type={entityType}&amp;router_id={routerID}&amp;from={from}&amp;to={to}&amp;limit={limit}&amp;offset={offset}
+</code></pre>
+<p>Query the topology event log. Returns time-ordered events (newest first) matching the filter criteria. With no <code>area_id</code>, the result is deployment-wide, as used by the Activity panel.</p>
+<p><strong>There is no <code>network_id</code> filter.</strong> Installations advertising <code>observations.strict_scope</code> refuse <code>area_ids</code>, <code>pi_id</code>, <code>rd_id</code> and <code>network_id</code> with <code>400</code>, also next to <code>area_id</code> (<a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">strict scope</a>). Older installations silently ignore them: there <code>?network_id=&lt;uuid&gt;</code> answers deployment-wide (mixing tenants), while <code>?area_id=&lt;a&gt;&amp;network_id=&lt;uuid&gt;</code> answers for the area alone. Other unknown query parameters are ignored on every installation. To scope a query to one network, resolve that network&#39;s area UUIDs first and query per area. A present but non-UUID <code>area_id</code> is a <code>400</code>, as are malformed <code>from</code>, <code>to</code>, <code>limit</code> and <code>offset</code> values. With <code>observations.strict_scope</code>, so are an empty <code>area_id</code>, a <code>from</code> or <code>to</code> outside RFC 3339 that older installations accepted (such as a one-digit hour or an offset of <code>+00:60</code>), a <code>to</code> of exactly <code>0001-01-01T00:00:00Z</code> and a repeated <code>area_id</code>, <code>type</code>, <code>entity_type</code>, <code>entity_id</code>, <code>router_id</code>, <code>from</code>, <code>to</code> or <code>include_related</code>; <code>area_id</code> may be hyphenated, braced or 32 hex digits. <code>from=0001-01-01T00:00:00Z</code> keeps meaning no lower bound.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li><code>area_id</code> (optional) — UUID of one area; omit for deployment-wide events</li>
+<li><code>type</code> (optional) — Filter by event type; another value is refused with <code>400</code> (<a href="api-parameters-that-would-change-nothing.html#parameters-that-would-change-nothing">more</a>). The types are:<ul>
+<li>device: <code>device_added</code>, <code>device_removed</code>, <code>device_flags_changed</code></li>
+<li>link: <code>link_added</code>, <code>link_removed</code>, <code>link_state_changed</code>, <code>link_cost_changed</code>, <code>link_dr_changed</code>, <code>link_type_changed</code></li>
+<li>stub network: <code>stub_added</code>, <code>stub_removed</code>, <code>stub_cost_changed</code></li>
+<li>adjacency and database: <code>adjacency_up</code>, <code>adjacency_down</code>, <code>adjacency_change</code>, <code>lsa_maxage</code>, <code>lsp_purge</code></li>
+<li>area: <code>area_stale</code>, <code>area_recovered</code>, <code>area_partition</code>, <code>area_partition_cleared</code>, <code>area_history_gap</code></li>
+<li>BGP: <code>bgp_session_down</code>, <code>bgp_session_up</code>, <code>bgp_moas_observed</code>, <code>bgp_moas_cleared</code>, <code>bgp_own_as_offered</code></li>
+<li>services: <code>eigrp_neighbor_down</code>, <code>mpls_tunnel_down</code>, <code>mpls_tunnel_rerouted</code>, <code>mpls_pw_down</code>, <code>l3vpn_vrf_down</code>, <code>evpn_pe_lost</code>, <code>evpn_mac_move</code>, and from 1.6.0 the return of each that was lost: <code>eigrp_neighbor_up</code>, <code>mpls_tunnel_up</code>, <code>mpls_pw_up</code>, <code>l3vpn_vrf_up</code>, <code>evpn_pe_returned</code>, with <code>down_since</code> in <code>detail</code></li>
+<li>accepted, but told by an alert and not kept as an event: <code>traffic.high_utilization</code>, <code>interface.errors</code>, <code>snmp_target_disabled</code></li>
+</ul>
+</li>
+<li><code>entity_type</code> (optional) — Filter by entity type: <code>adjacency</code>, <code>area</code>, <code>bgp_prefix</code>, <code>bgp_session</code>, <code>device</code>, <code>eigrp_neighbor</code>, <code>evpn_instance</code>, <code>l3vpn_vrf</code>, <code>link</code>, <code>lsa</code>, <code>lsp</code>, <code>mpls_pseudowire</code>, <code>mpls_tunnel</code> or <code>stub_network</code></li>
+<li><code>router_id</code> (optional) — Filter by the router ID an event carries (e.g., <code>&quot;10.0.0.2&quot;</code>); add <code>include_related=true</code> for the events of its links. Routers of several networks can have the same ID: <code>device_id</code> names one</li>
+<li><code>device_id</code> (optional, from 1.6.0) — The events of this device: those that carry its router ID in its own network. Not together with <code>router_id</code> (<code>400</code>); an unknown device is <code>404</code></li>
+<li><code>from</code> (optional) — Start time filter, RFC3339 (e.g., <code>&quot;2026-02-16T00:00:00Z&quot;</code>)</li>
+<li><code>to</code> (optional) — End time filter, RFC3339 (e.g., <code>&quot;2026-02-17T00:00:00Z&quot;</code>)</li>
+<li><code>limit</code> (optional) — Maximum number of events to return (default: 100, max: 1000)</li>
+<li><code>entity_id</code> (optional) — Filter by entity UUID (link or device ID); a value that is no UUID is a <code>400</code>. Returns only events whose <code>entity_id</code> matches the given UUID. Useful for per-link or per-device timeline views.</li>
+<li><code>include_related</code> (optional) — When <code>&quot;true&quot;</code>, also returns link events (state changes, cost changes, etc.) for all links where the device is an endpoint. The device is the one <code>router_id</code> or <code>entity_id</code> names. A link event has no <code>router_id</code> of its own, so <code>router_id</code> alone leaves out everything that happened to the links of the router. Older installations honour it only with <code>entity_type=device</code> and <code>entity_id</code>, and otherwise answer without those events. Enables a unified device timeline showing both device-level and link-level events.</li>
+<li><code>offset</code> (optional) — Number of events to skip for pagination (default: 0)</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;events&quot;: [
+    {
+      &quot;id&quot;: &quot;uuid&quot;,
+      &quot;event_time&quot;: &quot;2026-02-16T14:23:46.456Z&quot;,
+      &quot;area_id&quot;: &quot;uuid&quot;,
+      &quot;collector_id&quot;: &quot;collector-nyc-dc1-01&quot;,
+      &quot;event_type&quot;: &quot;link_cost_changed&quot;,
+      &quot;entity_type&quot;: &quot;link&quot;,
+      &quot;entity_id&quot;: &quot;uuid&quot;,
+      &quot;detail&quot;: {
+        &quot;router_a&quot;: &quot;10.0.0.2&quot;,
+        &quot;router_b&quot;: &quot;10.0.0.3&quot;,
+        &quot;old_cost_fwd&quot;: 10,
+        &quot;new_cost_fwd&quot;: 100,
+        &quot;old_cost_rev&quot;: 10,
+        &quot;new_cost_rev&quot;: 10
+      },
+      &quot;incident_id&quot;: &quot;uuid&quot;,
+      &quot;display_names&quot;: {
+        &quot;10.0.0.2&quot;: &quot;core-rtr-01.ams&quot;,
+        &quot;10.0.0.3&quot;: &quot;edge-rtr-02.ams&quot;
+      }
+    }
+  ],
+  &quot;total&quot;: 42,
+  &quot;limit&quot;: 100,
+  &quot;offset&quot;: 0
+}
+</code></pre>
+<p>A link event carries no <code>router_id</code>: it names its endpoints in <code>detail.router_a</code> and <code>detail.router_b</code>. A cost change reports both directions (<code>fwd</code> is router_a → router_b), so the direction that did not change has equal old and new values.</p>
+<p><strong>Optional cursor pagination (from 1.4.4):</strong></p>
+<p>Use <code>pagination=cursor</code> to traverse recorded history without offset shifts:</p>
+<pre><code class="language-text">GET /api/v1/events?pagination=cursor&amp;area_id={areaID}&amp;limit=100
+GET /api/v1/events?pagination=cursor&amp;area_id={areaID}&amp;limit=100&amp;cursor={next_cursor}
+</code></pre>
+<p>This mode returns <code>pagination: &quot;cursor&quot;</code>, <code>events</code>, <code>limit</code>, <code>has_more</code>,
+<code>next_cursor</code> and <code>window_to</code>. It does not return <code>total</code> or <code>offset</code>. The
+last page has <code>has_more: false</code> and <code>next_cursor: null</code>. Event objects retain
+all the ordinary fields and enrichment described above.</p>
+<p>Keep the same filters, including the presence or absence of <code>from</code> and <code>to</code>,
+on every page; <code>limit</code> may change. Copy <code>next_cursor</code> as an opaque URL-encoded
+query value. Do not send <code>offset</code>, including <code>offset=0</code>, with this mode.
+The first request fixes <code>window_to</code> to <code>to</code>, or the current server time if
+omitted, at microsecond precision. Future <code>to</code> values and <code>from &gt; window_to</code>
+are rejected. With <code>observations.strict_scope</code>, so is a <code>to</code> that truncates to
+<code>0001-01-01T00:00:00Z</code> at microsecond precision; older installations read it as
+omitted. Rows are ordered by event time and UUID, descending.</p>
+<p>Cursors expire after 24 hours or an installation signing-key rotation. A
+malformed, modified, expired or filter-mismatched cursor returns <code>400</code>; start
+a new traversal when it expires. Every page still requires authentication.
+A cursor grants no access and does not extend history retention.</p>
+<p>This is historical traversal, not a consistent database snapshot or lossless
+incremental feed; to follow changes without loss, use
+<a href="api-topology-events-read.html#follow-events-resumable-feed">the resumable feed</a>. Newer events do not shift the next page, but a later insert
+with an older event time in an already traversed range can be missed. Retention
+can remove rows between requests. Related-link membership, display names and
+incident attribution reflect their state when each page is read.</p>
+<p>Always check that the response says <code>pagination: &quot;cursor&quot;</code>: release 1.4.3
+ignores these unknown query parameters and returns the ordinary offset envelope.
+Omitting <code>pagination=cursor</code> keeps the existing behavior used by the application.</p>
+<p><strong>Notes:</strong></p>
+<ul>
+<li>Events are returned in descending order by <code>event_time</code> (newest first), then by UUID, descending, in offset mode as in cursor mode: events of one time no longer fall between offset pages.</li>
+<li>The <code>total</code> field contains the total count of events matching the filter (before <code>limit</code>/<code>offset</code>), for pagination.</li>
+<li>The <code>entity_id</code> field is omitted for events that do not map to a stored entity (e.g., <code>adjacency_up</code>, <code>lsa_maxage</code>).</li>
+<li><code>detail.own_recorder: true</code> (from 1.6.0) marks an event about one of Osprey&#39;s own GRE recorders: its adjacency (every <code>adjacency_*</code> event) or its tunnel and node. They come with every restart of Osprey and with a configuration change of the recorder, and are no failure in the network. <a href="api-topology-events-read.html#follow-events-resumable-feed">The resumable feed</a> carries the mark as well. It is made when the events are read, from the recorders Osprey knows then: a link or node event of a recorder that has left the inventory has none.</li>
+<li>The <code>incident_id</code> field contains the incident UUID when the event belongs to one; otherwise it is omitted.</li>
+<li>The <code>display_names</code> field is an API-side enrichment (not stored in the database). It maps router IDs found in <code>router_id</code>, <code>detail.router_id</code>, <code>detail.router_a</code>, and <code>detail.router_b</code> to human-readable device names (hostname preferred, dns_name as fallback). Omitted when no names are available.</li>
+<li>To a <a href="api-api-keys.html#network-bound-api-keys">network-bound key</a>, which names exactly one <code>area_id</code>, the events carry the feed&#39;s fields: no <code>display_names</code> and no <code>incident_id</code>, and no <code>collector_id</code> when the recorder belongs to another network.</li>
+<li><code>stub_added</code> with <code>detail.reappeared: true</code> is a stub that returned while its row was still kept (see <strong>Stubs</strong> under the topology comparison); its <code>entity_id</code> is that row. A stub whose row was gone returns as a new one, without <code>reappeared</code>. <code>stub_removed</code> is recorded once per departure, not again for every snapshot while the stub stays away.</li>
+</ul>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> — Invalid area UUID; a <code>from</code> or <code>to</code> that is not an RFC 3339 timestamp with <code>T</code> and <code>Z</code> in upper case and without a leap second; <code>limit</code> outside 1–1000; or a non-integer/negative <code>offset</code>; with <code>observations.strict_scope</code> also the requests listed under <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">strict scope</a></li>
+<li><code>401 Unauthorized</code> — Missing or invalid access token</li>
+</ul>
+<h4 id="follow-events-resumable-feed">Follow Events (resumable feed)</h4><pre><code>GET /api/v1/events/feed?area_id={areaID}&amp;type={eventType}&amp;cursor={next_cursor}&amp;wait=30&amp;limit=100
+</code></pre>
+<p>Advertised as <code>events.feed</code>. Follows the recorded topology events without
+loss: every event is delivered at least once, and an event that is committed
+late is delivered when its transaction ends, never skipped. Use it to follow
+changes; use <a href="api-topology-events-read.html#list-events">List Events</a> to read a time window.</p>
+<p><strong>Query parameters:</strong> all optional, each at most once; any other parameter is
+refused.</p>
+<ul>
+<li><code>area_id</code> — Area UUID; omit for every area</li>
+<li><code>type</code> — One event type</li>
+<li><code>cursor</code> — The <code>next_cursor</code> of the previous answer, with the same <code>area_id</code>
+and <code>type</code>. Omit to begin a feed</li>
+<li><code>start</code> — Where a new feed begins. <code>earliest</code> (default): with every stored
+event, from the feed&#39;s beginning while nothing was ever removed from it
+and the installation had the feed from its first event; otherwise the
+answer is a resync, and the stored events are read from <code>/events</code> (see
+<a href="api-topology-events-read.html#recovery-after-a-resync">Recovery</a>). <code>now</code>: only events still to come.
+Not with <code>cursor</code></li>
+<li><code>wait</code> — Seconds (0–30, default 0) to wait for a first event when none is
+ready. A waiting request reads the feed again every second, so the answer
+comes within about a second of an event becoming ready (measured at 1,000
+events per second: delivered 0.06–1.2 s after commit, median 0.6 s)</li>
+<li><code>limit</code> — Events per answer, 1–500 (default 100)</li>
+</ul>
+<p><strong>Response:</strong></p>
+<pre><code class="language-json">{
+  &quot;events&quot;: [
+    {&quot;id&quot;: &quot;…&quot;, &quot;event_time&quot;: &quot;2026-12-13T09:12:44.123456Z&quot;, &quot;area_id&quot;: &quot;…&quot;,
+     &quot;event_type&quot;: &quot;adjacency_down&quot;, &quot;entity_type&quot;: &quot;link&quot;, &quot;detail&quot;: {}}
+  ],
+  &quot;next_cursor&quot;: &quot;…&quot;,
+  &quot;has_more&quot;: false,
+  &quot;resync&quot;: false
+}
+</code></pre>
+<ul>
+<li><code>events</code> — The fields of an event of <code>/events</code>, without <code>display_names</code> and
+<code>incident_id</code></li>
+<li><code>next_cursor</code> — Continue from it: after the last event, or at the same
+position when there was none. With <code>resync</code> it is where to continue after
+reading the history, or <code>null</code> while that is not yet safe (below). It is
+<code>null</code> in no other answer. The cursor does not expire; a rotation of the
+installation&#39;s signing key makes it invalid (<code>400</code>): begin again with
+<code>start=earliest</code>, which recovers through the history, and deduplicate by
+<code>id</code></li>
+<li><code>has_more</code> — More events are ready now; ask again without waiting</li>
+<li><code>resync</code> — The feed cannot continue from your position by itself: events
+after it may be gone (removed by retention or by deleting an area&#39;s
+history, or the database was restored), or a new feed with
+<code>start=earliest</code> must first read the stored events</li>
+</ul>
+<h5 id="recovery-after-a-resync">Recovery after a resync</h5><ol>
+<li>If <code>next_cursor</code> is <code>null</code>, a transaction that may still add an event
+before the recovery point is running. Read no history yet: ask again with
+the same request after <code>Retry-After</code> seconds. With <code>wait</code>, the server waits
+for this itself, up to the time given.</li>
+<li>With a <code>next_cursor</code>, read the history you need from <code>/events</code> (this is
+complete for every event before the recovery point once a cursor is given).
+Give <code>from</code> and no <code>to</code>: with <code>pagination=cursor</code> the server ends the window
+at its own present and returns it as <code>window_to</code>, which lies after the
+recovery point. A <code>to</code> from your own clock is refused when it is ahead of
+the server&#39;s, and can end the history before the recovery point when it is
+behind, losing the events between.</li>
+<li>Continue the feed from that <code>next_cursor</code>. Events may arrive both from the
+history and from the feed; deduplicate by <code>id</code>.</li>
+</ol>
+<p>A <a href="api-api-keys.html#network-bound-api-keys">network-bound key</a> follows one of its areas and
+reads the history from <code>/events</code> with the same <code>area_id</code>; the reference
+client&#39;s <code>recoverFeed</code> runs these steps for one area.</p>
+<p><strong>What the order is.</strong> Events come in the order of the transaction that wrote
+them (its ID, assigned at its first write), then by event ID. That is neither
+commit order nor event-time order: an event may arrive before one that
+committed earlier or that happened earlier. Sort by <code>event_time</code> yourself
+when you need it. Deduplicate by <code>id</code>: an answer that was lost in transit is
+read again from the same cursor.</p>
+<p><strong>When an event becomes available.</strong> When every transaction that started
+before its own has ended. A long transaction anywhere in the database delays
+delivery; it never causes a loss.</p>
+<p><strong>What the feed does not hold.</strong> Events recorded before the installation had
+the feed, and events restored from a database backup, are readable from
+<code>/events</code> only. A later change to an event already delivered (such as an
+entity that is filled in afterwards) is not delivered again.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> — An invalid or repeated parameter, an unknown parameter,
+<code>start</code> together with <code>cursor</code>, or a cursor this installation did not issue
+for the same <code>area_id</code> and <code>type</code></li>
+<li><code>429 Too Many Requests</code> — Too many requests are waiting: two per key or user,
+fifty in total. <code>Retry-After</code> says when to try again. A request with
+<code>wait=0</code> is never refused for this</li>
+<li><code>401 Unauthorized</code> — Missing or invalid access token</li>
+</ul>
+<hr>
+</main></html>

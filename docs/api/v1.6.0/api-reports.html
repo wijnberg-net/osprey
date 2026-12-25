@@ -1,0 +1,346 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reports — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="reports">Reports</h3><h4 id="get-topology-change-summary">Get Topology Change Summary</h4><pre><code>GET /api/v1/reports/change-summary?area_id=&lt;uuid&gt;&amp;period=24h
+GET /api/v1/reports/change-summary?pi_id=&lt;uuid&gt;&amp;period=7d
+GET /api/v1/reports/change-summary?rd_id=&lt;uuid&gt;&amp;period=30d
+GET /api/v1/reports/change-summary?network_id=&lt;uuid&gt;&amp;period=1h
+</code></pre>
+<p>Aggregates topology events by type over the specified period. Groups event type counts into structured categories (devices, links, stubs) with raw counts preserved. Events about Osprey&#39;s own recorders are left out (from 1.6.0), as in the stability report.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li>Scope: <code>area_id</code>, <code>area_ids</code>, <code>pi_id</code>, <code>rd_id</code>, or <code>network_id</code>; only the first non-empty selector in the order <code>area_ids</code>, <code>area_id</code>, <code>pi_id</code>, <code>rd_id</code>, <code>network_id</code> is applied. Installations advertising <code>observations.strict_scope</code> refuse a repeated selector and an unparseable query string with <code>400</code> (<a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">strict scope</a>)</li>
+<li><code>period</code> — Time window: a duration such as <code>1h</code>, <code>24h</code>, <code>3d</code> or <code>30d</code>, at most <code>365d</code>. Default <code>24h</code>. From 1.6.0 another value is refused with <code>400</code>; before, it was read as 24 hours.</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;period&quot;: {
+    &quot;from&quot;: &quot;2026-02-23T08:00:00Z&quot;,
+    &quot;to&quot;: &quot;2026-02-24T08:00:00Z&quot;
+  },
+  &quot;devices&quot;: { &quot;added&quot;: 2, &quot;removed&quot;: 1, &quot;changed&quot;: 3 },
+  &quot;links&quot;: { &quot;added&quot;: 5, &quot;removed&quot;: 2, &quot;state_changes&quot;: 8, &quot;cost_changes&quot;: 1 },
+  &quot;stubs&quot;: { &quot;added&quot;: 4, &quot;removed&quot;: 1, &quot;changed&quot;: 0 },
+  &quot;total_events&quot;: 27,
+  &quot;raw_counts&quot;: {
+    &quot;device_added&quot;: 2,
+    &quot;device_removed&quot;: 1,
+    &quot;device_flags_changed&quot;: 3,
+    &quot;link_added&quot;: 5,
+    &quot;link_removed&quot;: 2,
+    &quot;link_state_changed&quot;: 8,
+    &quot;link_cost_changed&quot;: 1,
+    &quot;stub_added&quot;: 4,
+    &quot;stub_removed&quot;: 1
+  }
+}
+</code></pre>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Missing scope parameter</li>
+</ul>
+<hr>
+<h4 id="get-congestion-trend-report">Get Congestion Trend Report</h4><pre><code>GET /api/v1/reports/congestion?area_id=&lt;uuid&gt;
+GET /api/v1/reports/congestion?pi_id=&lt;uuid&gt;
+GET /api/v1/reports/congestion?rd_id=&lt;uuid&gt;
+GET /api/v1/reports/congestion?network_id=&lt;uuid&gt;
+</code></pre>
+<p>Identifies interfaces that have consistently exceeded a utilization threshold over a configurable time period. Uses hourly bucketed data from the <code>utilization_history</code> table (populated by the SNMP poller). Returns the 100 hotspots with most hours above the threshold, with per-hour history for sparkline rendering.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li>Scope (one required): <code>area_id</code>, <code>area_ids</code>, <code>pi_id</code>, <code>rd_id</code>, or <code>network_id</code>; only the first non-empty selector in the order <code>area_ids</code>, <code>area_id</code>, <code>pi_id</code>, <code>rd_id</code>, <code>network_id</code> is applied. Installations advertising <code>observations.strict_scope</code> refuse a repeated selector and an unparseable query string with <code>400</code> (<a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">strict scope</a>)</li>
+<li><code>threshold</code> — Utilization percentage above 0 and at most 100, default <code>80</code>. From 1.6.0 another value is refused with <code>400</code>; before, it was read as 80.</li>
+<li><code>period</code> — Time window: a duration such as <code>1h</code>, <code>24h</code>, <code>3d</code> or <code>30d</code>, at most <code>365d</code>. Default <code>7d</code>. From 1.6.0 another value is refused with <code>400</code>; before, it was read as 24 hours.</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;hotspots&quot;: [
+    {
+      &quot;interface_id&quot;: &quot;uuid&quot;,
+      &quot;device_id&quot;: &quot;uuid&quot;,
+      &quot;router_id&quot;: &quot;10.0.0.1&quot;,
+      &quot;hostname&quot;: &quot;rtr-core-01&quot;,
+      &quot;if_name&quot;: &quot;Gi0/0/0&quot;,
+      &quot;speed_mbps&quot;: 1000,
+      &quot;max_utilization&quot;: 97.3,
+      &quot;avg_utilization&quot;: 82.1,
+      &quot;hours_above_threshold&quot;: 42,
+      &quot;total_hours&quot;: 168,
+      &quot;trend&quot;: &quot;increasing&quot;,
+      &quot;history&quot;: [
+        { &quot;bucket_time&quot;: &quot;2026-02-17T00:00:00Z&quot;, &quot;max_util&quot;: 85.2 }
+      ]
+    }
+  ],
+  &quot;summary&quot;: {
+    &quot;interfaces_checked&quot;: 64,
+    &quot;above_threshold&quot;: 3,
+    &quot;threshold&quot;: 80,
+    &quot;period&quot;: &quot;7d&quot;
+  }
+}
+</code></pre>
+<p><strong>Notes:</strong></p>
+<ul>
+<li><code>summary.above_threshold</code> counts every hotspot, also those beyond the 100 in <code>hotspots</code>. Until 1.6 it stopped at 100, the list was in order of peak, and a failed read of the history gave hotspots without one.</li>
+<li><code>trend</code> is one of <code>&quot;increasing&quot;</code>, <code>&quot;stable&quot;</code>, <code>&quot;decreasing&quot;</code> or <code>&quot;unknown&quot;</code>: whether the usual load of the second half of the period, its median hour, differs from that of the first half by more than 10% and at least one percentage point. Without measurements in one of the halves it is <code>unknown</code>, which until 1.6 was <code>stable</code>. Until 1.6 the averages were compared, so one hour with a peak made a trend.</li>
+<li><code>history</code> contains one entry per hour for sparkline rendering in the frontend.</li>
+<li>Only interfaces with at least one hourly bucket exceeding the threshold are returned as hotspots.</li>
+</ul>
+<p><strong>Auth:</strong> Required (all roles).</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Missing scope parameter</li>
+<li><code>500 Internal Server Error</code> -- Database error</li>
+</ul>
+<hr>
+<h4 id="get-traffic-report">Get Traffic Report</h4><pre><code>GET /api/v1/reports/traffic?network_id=&lt;uuid&gt;
+GET /api/v1/reports/traffic?area_id=&lt;uuid&gt;&amp;period=7d&amp;sort=volume
+GET /api/v1/reports/traffic?area_id=&lt;uuid&gt;&amp;period=7d&amp;step=hour
+</code></pre>
+<p>The traffic of every port of a scope over a period, what a traffic grapher (MRTG) shows for all links together: averages, 95th percentile, peaks, volume and new errors, and with <code>step</code> the course of each port. From the hourly history of the SNMP poller. Available on installations advertising <code>api_keys.read_only_traffic_report</code>; restricted read-only keys may use it.</p>
+<p><strong>Query parameters:</strong> an unknown value answers <code>400</code> and names the parameter.</p>
+<ul>
+<li>Scope (one required): <code>area_ids</code>, <code>area_id</code>, <code>pi_id</code>, <code>rd_id</code> or <code>network_id</code>, under <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">strict scope</a></li>
+<li><code>period</code> — <code>24h</code> (default), <code>7d</code>, <code>30d</code> or <code>365d</code>: that many whole hours and the hour that is running</li>
+<li><code>ports</code> — <code>links</code> (default): the ports with a link in the scope; <code>all</code>: every port of its routers</li>
+<li><code>sort</code> — <code>utilization</code> (default, highest peak first), <code>volume</code>, <code>errors</code> or <code>name</code></li>
+<li><code>step</code> — <code>hour</code> or <code>day</code> (UTC): adds <code>history</code> to each port</li>
+<li><code>limit</code> — ports per page, 1–1000 (default 100). With <code>step</code> one answer holds at most 20,000 entries: 800 ports per hour over <code>24h</code>, 118 over <code>7d</code>, 27 over <code>30d</code>, 2 over <code>365d</code>; per day all 1000 up to <code>7d</code>, 645 over <code>30d</code>, 54 over <code>365d</code>. More answers <code>400</code> and names the most that fits</li>
+<li><code>offset</code> — ports to skip</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;period&quot;: &quot;24h&quot;,
+  &quot;from&quot;: &quot;2026-01-01T12:00:00Z&quot;,
+  &quot;to&quot;: &quot;2026-01-02T12:20:00Z&quot;,
+  &quot;step&quot;: &quot;hour&quot;,
+  &quot;ports_measured&quot;: 1,
+  &quot;data&quot;: [
+    {
+      &quot;interface_id&quot;: &quot;bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb&quot;,
+      &quot;device_id&quot;: &quot;11111111-1111-4111-8111-111111111111&quot;,
+      &quot;router_id&quot;: &quot;192.0.2.1&quot;,
+      &quot;device_name&quot;: &quot;ams1-cr1&quot;,
+      &quot;if_name&quot;: &quot;HundredGigE0/0/0/0&quot;,
+      &quot;if_alias&quot;: &quot;to fra1-cr1&quot;,
+      &quot;speed_mbps&quot;: 100000,
+      &quot;link_ids&quot;: [&quot;11111111-1111-4111-8111-111111111111&quot;],
+      &quot;neighbor&quot;: { &quot;device_id&quot;: &quot;22222222-2222-4222-8222-222222222222&quot;, &quot;router_id&quot;: &quot;192.0.2.2&quot;, &quot;device_name&quot;: &quot;fra1-cr1&quot; },
+      &quot;hours_measured&quot;: 24,
+      &quot;max_utilization&quot;: 62,
+      &quot;avg_in_bps&quot;: 48000000000,
+      &quot;p95_in_bps&quot;: 57000000000,
+      &quot;max_in_bps&quot;: 62000000000,
+      &quot;avg_out_bps&quot;: 9000000000,
+      &quot;p95_out_bps&quot;: 10000000000,
+      &quot;max_out_bps&quot;: 11000000000,
+      &quot;in_bytes&quot;: 518400000000000,
+      &quot;out_bytes&quot;: 97200000000000,
+      &quot;in_errors&quot;: 3,
+      &quot;out_errors&quot;: 0,
+      &quot;history&quot;: [
+        { &quot;start&quot;: &quot;2026-01-02T12:00:00Z&quot;, &quot;max_utilization&quot;: 62, &quot;avg_in_bps&quot;: 48000000000, &quot;max_in_bps&quot;: 62000000000, &quot;avg_out_bps&quot;: 9000000000, &quot;max_out_bps&quot;: 11000000000 }
+      ]
+    }
+  ],
+  &quot;total&quot;: 2,
+  &quot;limit&quot;: 100,
+  &quot;offset&quot;: 0
+}
+</code></pre>
+<p><strong>Notes:</strong></p>
+<ul>
+<li>A link is in the list once from each end, with the directions exchanged; both ports name it in <code>link_ids</code>. One port has two links when IPv4 and IPv6 run over it.</li>
+<li>A port in several areas is one port, named by its oldest <code>interface_id</code>.</li>
+<li>A port with <code>hours_measured</code> 0 was not measured. It has no figures: it is not idle. <code>ports_measured</code> counts the ports of the whole scope that were.</li>
+<li><code>max_utilization</code> is absent when the router reports no speed for the port, as some do for a tunnel: the load is not known then, and the rates still are.</li>
+<li>Averages weigh each hour by the time that was measured, and <code>in_bytes</code> and <code>out_bytes</code> are the bytes of that time only. An hour recorded before 1.6 does not say how long it was measured; its readings count for five minutes each. A port whose peak is of such an hour has <code>peak_uncertain: true</code>: Osprey then also counted a reading over a few seconds, so the peak can have been much lower. The congestion report gives it where every hour above the threshold is of that kind. The 95th percentile is that of the hourly averages.</li>
+<li><code>in_errors</code> and <code>out_errors</code> are the new errors, not the counters. A counter that began again counts as none in that hour.</li>
+<li>Hours older than the retention are gone, so <code>365d</code> can answer less than a year.</li>
+</ul>
+<p><strong>Auth:</strong> Any authenticated user.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- No scope, or a parameter with a value that is none of those above</li>
+<li><code>422 Unprocessable Entity</code> -- <code>ANALYSIS_TOO_LARGE</code> on <code>period</code>: the scope has more than 3,000,000 hours of port history in it. Ask a shorter period or a smaller scope</li>
+</ul>
+<hr>
+<h4 id="get-lsdb-link-state-database">Get LSDB (Link-State Database)</h4><pre><code>GET /api/v1/lsdb?area_id=&lt;uuid&gt;
+GET /api/v1/lsdb?pi_id=&lt;uuid&gt;
+GET /api/v1/lsdb?rd_id=&lt;uuid&gt;
+GET /api/v1/lsdb?network_id=&lt;uuid&gt;
+</code></pre>
+<p>Reconstructs the OSPF LSDB from existing topology tables (devices, interfaces, stub_networks, inter_area_route, asbr_entry, external_route). Returns summary counts and per-type LSA arrays. Installations advertising <code>api_keys.read_only_network_state</code> allow restricted read-only keys and apply <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">strict scope</a>; older installations answer <code>403</code> to a restricted key.</p>
+<p>Every LSA carries the area it is in: <code>area_id</code>, <code>area_label</code> (<code>0.0.0.0</code>) and <code>protocol</code> (<code>ospfv2</code> or <code>ospfv3</code>). A router originates one Router-LSA into each of its areas, and OSPFv2 and OSPFv3 are two databases, so a scope with several areas holds several Router-LSAs of one border router. Until 1.6 they were merged into one, with the links of all.</p>
+<p>Type-5/7 arrays retain stored advertisements excluded from ordinary route reports. Entries add current <code>area_type</code>, <code>area_type_source</code> (<code>operator_declared</code> for <code>totally_stub</code>/<code>totally_nssa</code>, otherwise <code>unknown</code>), optional <code>reported_by_collector_id</code> (existing last-writer attribution), and optional <code>routing_exclusion: &quot;type5_area_type_conflict&quot;</code>. Absence of that reason only means the area filter permits the row, not proof of routability. Historical rows use the <strong>current</strong> area classification; deleted advertisements and SNMP rows discarded before storage cannot be reconstructed. Counts and truncation include excluded stored rows.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li>Scope (one required; the first non-empty one in this order is applied): <code>area_ids</code>, <code>area_id</code>, <code>pi_id</code>, <code>rd_id</code>, or <code>network_id</code>. A scope with areas of which none runs OSPF answers <code>400</code></li>
+<li><code>adv_router</code> — Router ID of one advertising router, in dotted form: only the LSAs it originated, counted as such</li>
+<li><code>at</code> — RFC 3339 timestamp: routers and links from the snapshots at or before it, prefixes as the present rows first seen by then</li>
+<li><code>lsa_limit</code> — Max LSAs returned per type (default 500, max 5000). When a type is truncated, the summary includes <code>*_full</code> fields with the actual total count (e.g. <code>summary_lsas_full: 2800</code> when <code>summary_lsas: 500</code>).</li>
+<li><code>lsa_offset</code> — LSAs of each type to skip (default 0, from 1.6.0), for the rest of a truncated type: ask again with the offset raised by <code>lsa_limit</code> until every <code>*_full</code> count is reached. It counts in each type on its own, so a type that ended before the offset is empty and states its <code>*_full</code> count. The order is fixed (link state ID, area, advertising router); a changed <code>total</code> between two pages means that the database changed in between.</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;summary&quot;: {
+    &quot;router_lsas&quot;: 2,
+    &quot;network_lsas&quot;: 0,
+    &quot;summary_lsas&quot;: 1,
+    &quot;asbr_summaries&quot;: 1,
+    &quot;external_lsas&quot;: 1,
+    &quot;nssa_externals&quot;: 0,
+    &quot;total&quot;: 5
+  },
+  &quot;router_lsas&quot;: [
+    {
+      &quot;link_state_id&quot;: &quot;192.0.2.1&quot;,
+      &quot;area_id&quot;: &quot;11111111-1111-4111-8111-111111111111&quot;,
+      &quot;area_label&quot;: &quot;0.0.0.0&quot;,
+      &quot;protocol&quot;: &quot;ospfv2&quot;,
+      &quot;adv_router&quot;: &quot;192.0.2.1&quot;,
+      &quot;device_id&quot;: &quot;11111111-1111-4111-8111-111111111111&quot;,
+      &quot;hostname&quot;: &quot;ams1-cr1&quot;,
+      &quot;is_abr&quot;: false,
+      &quot;is_asbr&quot;: false,
+      &quot;link_count&quot;: 2,
+      &quot;links&quot;: [
+        {
+          &quot;link_type&quot;: &quot;point-to-point&quot;,
+          &quot;link_id&quot;: &quot;192.0.2.2&quot;,
+          &quot;link_data&quot;: &quot;198.51.100.1&quot;,
+          &quot;metric&quot;: 10,
+          &quot;if_name&quot;: &quot;HundredGigE0/0/0/0&quot;
+        },
+        {
+          &quot;link_type&quot;: &quot;stub&quot;,
+          &quot;link_id&quot;: &quot;10.1.8.0/24&quot;,
+          &quot;link_data&quot;: &quot;10.1.8.0/24&quot;,
+          &quot;metric&quot;: 1
+        }
+      ],
+      &quot;last_seen&quot;: &quot;2026-01-02T12:00:00Z&quot;,
+      &quot;header&quot;: {
+        &quot;seq_number&quot;: 2147484210,
+        &quot;ls_age&quot;: 3600,
+        &quot;checksum&quot;: 48879,
+        &quot;options&quot;: 34,
+        &quot;updated_at&quot;: &quot;2026-01-02T12:00:00Z&quot;
+      }
+    },
+    {
+      &quot;link_state_id&quot;: &quot;192.0.2.2&quot;,
+      &quot;area_id&quot;: &quot;11111111-1111-4111-8111-111111111111&quot;,
+      &quot;area_label&quot;: &quot;0.0.0.0&quot;,
+      &quot;protocol&quot;: &quot;ospfv2&quot;,
+      &quot;adv_router&quot;: &quot;192.0.2.2&quot;,
+      &quot;device_id&quot;: &quot;33333333-3333-4333-8333-333333333333&quot;,
+      &quot;hostname&quot;: &quot;fra1-cr1&quot;,
+      &quot;is_abr&quot;: false,
+      &quot;is_asbr&quot;: false,
+      &quot;link_count&quot;: 0,
+      &quot;links&quot;: [],
+      &quot;last_seen&quot;: &quot;2026-01-02T12:00:00Z&quot;
+    }
+  ],
+  &quot;network_lsas&quot;: [],
+  &quot;summary_lsas&quot;: [
+    {
+      &quot;link_state_id&quot;: &quot;10.1.0.0/16&quot;,
+      &quot;area_id&quot;: &quot;11111111-1111-4111-8111-111111111111&quot;,
+      &quot;area_label&quot;: &quot;0.0.0.0&quot;,
+      &quot;protocol&quot;: &quot;ospfv2&quot;,
+      &quot;adv_router&quot;: &quot;192.0.2.2&quot;,
+      &quot;hostname&quot;: &quot;fra1-cr1&quot;,
+      &quot;metric&quot;: 20,
+      &quot;last_seen&quot;: &quot;2026-01-02T12:00:00Z&quot;
+    }
+  ],
+  &quot;asbr_summaries&quot;: [
+    {
+      &quot;link_state_id&quot;: &quot;192.0.2.5&quot;,
+      &quot;area_id&quot;: &quot;11111111-1111-4111-8111-111111111111&quot;,
+      &quot;area_label&quot;: &quot;0.0.0.0&quot;,
+      &quot;protocol&quot;: &quot;ospfv2&quot;,
+      &quot;adv_router&quot;: &quot;192.0.2.2&quot;,
+      &quot;hostname&quot;: &quot;fra1-cr1&quot;,
+      &quot;metric&quot;: 10,
+      &quot;last_seen&quot;: &quot;2026-01-02T12:00:00Z&quot;
+    }
+  ],
+  &quot;external_lsas&quot;: [
+    {
+      &quot;link_state_id&quot;: &quot;0.0.0.0/0&quot;,
+      &quot;area_id&quot;: &quot;11111111-1111-4111-8111-111111111111&quot;,
+      &quot;area_label&quot;: &quot;0.0.0.0&quot;,
+      &quot;protocol&quot;: &quot;ospfv2&quot;,
+      &quot;adv_router&quot;: &quot;192.0.2.2&quot;,
+      &quot;hostname&quot;: &quot;fra1-cr1&quot;,
+      &quot;metric_type&quot;: 2,
+      &quot;metric&quot;: 1,
+      &quot;fwd_addr&quot;: &quot;&quot;,
+      &quot;tag&quot;: 65000,
+      &quot;last_seen&quot;: &quot;2026-01-02T12:00:00Z&quot;,
+      &quot;area_type&quot;: &quot;normal&quot;,
+      &quot;area_type_source&quot;: &quot;unknown&quot;
+    }
+  ],
+  &quot;nssa_externals&quot;: []
+}
+</code></pre>
+<p><strong>Notes:</strong></p>
+<ul>
+<li>Each LSA entry optionally includes a <code>header</code> field (when live LSDB data is available) with fields: <code>seq_number</code>, <code>ls_age</code>, <code>checksum</code>, <code>options</code>, <code>updated_at</code>.</li>
+<li>Router-LSA links are derived from the interface and link tables. Network-LSA attached routers are derived from transit link endpoints.</li>
+<li>LSA headers (seq_number, ls_age, checksum, options) are sourced from the <code>lsdb_header</code> table, which is populated by the engine from LSA update events. A recorder that speaks OSPF delivers them on every change; an SNMP recorder delivers those it reads, and <code>updated_at</code> says when an LSA was last seen to change. In an OSPFv3 area a header is found by what the LSA is about, since its Link State ID does not say it (RFC 5340 §4.4). <code>ls_age</code> is counted on from the moment it was read, and absent when the router did not give it. A header that was not refreshed for an hour, the longest an LSA lives, is left out. Before 1.6.0 an area read over SNMP had no headers, and in OSPFv3 only the ASBR summaries had one.</li>
+<li><code>link_state_id</code> of a summary, external or NSSA entry is the prefix with its length, and of a stub link likewise <code>link_id</code>; there is no separate mask field. <code>metric_type</code> is <code>1</code> or <code>2</code>, and an empty <code>fwd_addr</code> means that none was recorded.</li>
+</ul>
+<hr>
+<h4 id="get-is-is-lsdb-link-state-pdu-database">Get IS-IS LSDB (Link-State PDU Database)</h4><pre><code>GET /api/v1/isis-lsdb?area_id=&lt;uuid&gt;
+</code></pre>
+<p>Returns IS-IS LSP headers from the <code>isis_lsp_header</code> table for the IS-IS LSDB browser. Enriched with device hostnames resolved from system_id. From 1.6.0 an SNMP recorder reports them too, as it reads them; before that only a recorder that speaks IS-IS did. An empty list says that none was reported, which is no evidence that the level holds no LSPs. A header disappears ten minutes after its lifetime ran out. <code>flags_unknown: true</code> (from 1.6.0, absent otherwise) says that the overload and attached bit were not reported, as with Cisco routers over SNMP: <code>overload_bit</code> and <code>attached_bit</code> are <code>false</code> then without meaning it. Installations advertising <code>api_keys.read_only_network_state</code> allow restricted read-only keys and apply <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">strict scope</a>; older installations answer <code>403</code> to a restricted key.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li><code>area_id</code> (required) — Area UUID (IS-IS level)</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;lsp_count&quot;: 3,
+  &quot;lsps&quot;: [
+    {
+      &quot;lsp_id&quot;: &quot;0100.0000.0001.00-00&quot;,
+      &quot;system_id&quot;: &quot;0100.0000.0001&quot;,
+      &quot;pseudonode_id&quot;: 0,
+      &quot;fragment&quot;: 0,
+      &quot;seq_number&quot;: 42,
+      &quot;remaining_lifetime&quot;: 1100,
+      &quot;checksum&quot;: 12345,
+      &quot;overload_bit&quot;: false,
+      &quot;attached_bit&quot;: false,
+      &quot;is_type_bits&quot;: 3,
+      &quot;pdu_length&quot;: 350,
+      &quot;first_seen&quot;: &quot;2026-03-15T10:00:00Z&quot;,
+      &quot;updated_at&quot;: &quot;2026-03-15T14:30:00Z&quot;,
+      &quot;hostname&quot;: &quot;rtr-core-01&quot;
+    }
+  ]
+}
+</code></pre>
+<p><strong>Notes:</strong></p>
+<ul>
+<li>LSP ID format: <code>&lt;system_id&gt;.&lt;pseudonode_id hex&gt;-&lt;fragment hex&gt;</code> (e.g. <code>0100.0000.0001.00-00</code>)</li>
+<li>Pseudonode LSPs (pseudonode_id &gt; 0) represent DIS-originated pseudonode LSPs on broadcast circuits</li>
+<li><code>is_type_bits</code>: 1 = L1 only, 2 = L2 only, 3 = L1/L2</li>
+<li>Hostname resolved from device table via system_id match</li>
+<li>All LSP header fields are <strong>flat on each entry</strong> — unlike the OSPF <code>/lsdb</code> endpoint, IS-IS LSP entries have no nested <code>header</code> object.</li>
+<li><code>seq_number</code> — LSP sequence number (32-bit). <code>checksum</code> — LSP checksum (16-bit, ISO 10589 Fletcher checksum).</li>
+<li><code>remaining_lifetime</code> — seconds until the LSP expires; per ISO 10589 it counts <strong>down</strong> from the originator&#39;s maximum lifetime (default 1200s) toward 0 (contrast OSPF&#39;s LS Age, which counts up). There is no <code>ls_age</code> or <code>options</code> field.</li>
+<li><code>overload_bit</code> — LSP Overload (OL) bit: the originator requests that it not be used for transit. Path, routing table, SPF tree, simulation and BGP next-hop calculations honour it since 1.6: a path starts and ends at such a router and does not run through it (ISO 10589 §7.2.8.1). <code>attached_bit</code> — Attached (ATT) bit: an L1/L2 router signalling L1-only routers that it can reach other areas. <code>attached_bit</code> is written from the wire, and <strong>only from a level-1 LSP number zero</strong> (ISO 10589 §9.8): the same octet in a level-2 LSP or a later fragment is not the attach signal, and within it only the default metric drives level-1 default routing. <strong>A <code>false</code> therefore means &quot;no attachment observed&quot;, never &quot;the router declared itself unattached&quot;</strong> — it is also what you get wherever no level-1 LSP has been recorded. Before 2026-09-16 the value was decoded and then dropped before reaching storage, so every row read <code>false</code> regardless of what the router advertised. <code>overload_bit</code> was unaffected throughout.</li>
+<li><code>pdu_length</code> (<code>omitempty</code>) — total LSP PDU length in bytes, when known. <code>first_seen</code> / <code>updated_at</code> — RFC 3339 timestamps for first observation and last update.</li>
+</ul>
+<p><strong>Auth:</strong> Required (all roles).</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Missing, empty or malformed <code>area_id</code>, another selector, or an area that is no IS-IS level</li>
+<li><code>500 Internal Server Error</code> -- Database error</li>
+</ul>
+<hr>
+</main></html>

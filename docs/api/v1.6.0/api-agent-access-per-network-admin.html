@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agent access per network (Admin) — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="agent-access-per-network-admin">Agent access per network (Admin)</h3><p>What a person allows the manage API keys of one network before an agent starts: the credential profiles a manage key may name there, and the management prefixes inside which an address may be its SNMP destination. Admin-only, also the read: these lists widen what an agent may do. No API key reaches these routes (they are on no restricted-key policy row). <code>manage_grant_offered</code> says whether the server offers the manage grant, as it does from Osprey 1.6.0; the lists can be prepared before any key holds it.</p>
+<p>A prefix authorizes destinations; Osprey never scans it. A manage key&#39;s destination must still be an IP literal outside loopback, link-local, multicast, unspecified and broadcast space, and neither the network address nor the directed-broadcast address of an IPv4 prefix of /30 or shorter that contains it; a device may also be polled on an address Osprey already knows for it without any prefix (see <a href="api-read-only-api-keys.html#manage-grant">Manage grant</a>).</p>
+<h4 id="get-agent-access">Get agent access</h4><pre><code>GET /api/v1/networks/{networkID}/agent-access
+</code></pre>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;network_id&quot;: &quot;3f2c…&quot;,
+  &quot;allowed_profiles&quot;: [{&quot;id&quot;: &quot;9a1e…&quot;, &quot;name&quot;: &quot;core-ro&quot;, &quot;version&quot;: &quot;v2c&quot;}],
+  &quot;management_prefixes&quot;: [{&quot;id&quot;: &quot;c0de…&quot;, &quot;network_id&quot;: &quot;3f2c…&quot;, &quot;prefix&quot;: &quot;198.51.100.0/24&quot;, &quot;description&quot;: &quot;mgmt&quot;, &quot;created_at&quot;: &quot;2026-12-20T10:00:00Z&quot;}],
+  &quot;agent_writes_enabled&quot;: false,
+  &quot;manage_grant_offered&quot;: true
+}
+</code></pre>
+<p>A profile is named, never shown with its credentials. <code>agent_writes_enabled</code> is the system setting <code>security.agent_writes_enabled</code> (installation-wide, set through <code>PUT /api/v1/settings/system</code>).</p>
+<p><strong>Errors:</strong> <code>401</code>; <code>403</code> for a non-admin; <code>404</code> for an unknown network.</p>
+<h4 id="replace-the-allowed-profiles">Replace the allowed profiles</h4><pre><code>PUT /api/v1/networks/{networkID}/agent-access/profiles
+</code></pre>
+<p>Body <code>{&quot;profile_ids&quot;: [&quot;&lt;uuid&gt;&quot;, …]}</code> replaces the list as a whole; <code>[]</code> allows none. Answers the agent access as above. Audited as <code>update network_agent_profiles</code>.</p>
+<p><strong>Errors:</strong> <code>400 VALIDATION_ERROR</code> on <code>profile_ids</code> when it is missing, holds a value that is no UUID, or names a profile that does not exist; <code>403</code>; <code>404</code>.</p>
+<h4 id="add-a-management-prefix">Add a management prefix</h4><pre><code>POST /api/v1/networks/{networkID}/agent-access/prefixes
+</code></pre>
+<p>Body <code>{&quot;prefix&quot;: &quot;198.51.100.0/24&quot;, &quot;description&quot;: &quot;mgmt&quot;}</code>. The prefix is stored masked (<code>198.51.100.77/24</code> becomes <code>198.51.100.0/24</code>). Answers <code>201</code> with the stored prefix. Audited.</p>
+<p><strong>Errors:</strong> <code>400 VALIDATION_ERROR</code> on <code>prefix</code> for a value that is no CIDR prefix, an IPv4-mapped IPv6 spelling, a prefix broader than /8 (IPv4) or /32 (IPv6), or one in loopback, link-local, multicast, unspecified or 0.0.0.0/8 space; on <code>description</code> beyond 200 characters; <code>409 CONFLICT_DUPLICATE</code> when the network has the prefix; <code>403</code>; <code>404</code>.</p>
+<h4 id="remove-a-management-prefix">Remove a management prefix</h4><pre><code>DELETE /api/v1/networks/{networkID}/agent-access/prefixes/{prefixID}
+</code></pre>
+<p>Answers <code>204</code>. A prefix of another network is <code>404</code>. Existing poll targets are not changed. Audited.</p>
+</main></html>

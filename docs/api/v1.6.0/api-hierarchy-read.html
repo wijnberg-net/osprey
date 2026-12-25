@@ -1,0 +1,589 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hierarchy (Read) — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="hierarchy-read">Hierarchy (Read)</h3><p>All hierarchy GET routes are available to any authenticated user (admin, engineer, or operator).</p>
+<h4 id="networks">Networks</h4><pre><code>GET /api/v1/networks?limit=100&amp;offset=0
+</code></pre>
+<p>List all networks. Supports <a href="api-pagination.html#pagination">pagination</a>.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li><code>limit</code> (optional) — Max items to return (default 100, max 1000)</li>
+<li><code>offset</code> (optional) — Items to skip (default 0)</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code> — Paginated envelope</p>
+<pre><code class="language-json">{
+  &quot;data&quot;: [
+    {
+      &quot;id&quot;: &quot;uuid&quot;,
+      &quot;name&quot;: &quot;Production&quot;,
+      &quot;description&quot;: &quot;Production network&quot;,
+      &quot;created_at&quot;: &quot;2024-01-01T00:00:00Z&quot;,
+      &quot;updated_at&quot;: &quot;2024-01-01T00:00:00Z&quot;
+    }
+  ],
+  &quot;total&quot;: 1,
+  &quot;limit&quot;: 100,
+  &quot;offset&quot;: 0
+}
+</code></pre>
+<pre><code>GET /api/v1/networks/{networkID}
+</code></pre>
+<p>Get a single network by ID.</p>
+<p><strong>Response:</strong> <code>200 OK</code> (single network object)</p>
+<p><strong>Error:</strong> <code>404 Not Found</code> — Network does not exist</p>
+<pre><code>GET /api/v1/networks/{networkID}/enrichment-summary
+</code></pre>
+<p>Get aggregated SNMP enrichment and L2 discovery health data for a single network. Used by the Network Enrichment Panel to display per-network capability cards.</p>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;network_id&quot;: &quot;uuid&quot;,
+  &quot;total_devices&quot;: 42,
+  &quot;devices_with_snmp&quot;: 38,
+  &quot;snmp_active&quot;: 35,
+  &quot;snmp_stale&quot;: 2,
+  &quot;snmp_errored&quot;: 1,
+  &quot;snmp_disabled&quot;: 0,
+  &quot;l2_neighbor_count&quot;: 120,
+  &quot;l2_unresolved_count&quot;: 3,
+  &quot;last_discovery_at&quot;: &quot;2026-03-22T10:30:00Z&quot;,
+  &quot;last_l2_enrichment_at&quot;: &quot;2026-03-22T08:00:00Z&quot;
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>network_id</code></td>
+<td>string</td>
+<td>UUID of the network</td>
+</tr>
+<tr>
+<td><code>total_devices</code></td>
+<td>int</td>
+<td>Total devices in this network (via <code>device_network_membership</code>)</td>
+</tr>
+<tr>
+<td><code>devices_with_snmp</code></td>
+<td>int</td>
+<td>Devices that have an <code>snmp_target</code> row</td>
+</tr>
+<tr>
+<td><code>snmp_active</code></td>
+<td>int</td>
+<td>SNMP targets with <code>status=&#39;active&#39;</code></td>
+</tr>
+<tr>
+<td><code>snmp_stale</code></td>
+<td>int</td>
+<td>SNMP targets with <code>status=&#39;stale&#39;</code></td>
+</tr>
+<tr>
+<td><code>snmp_errored</code></td>
+<td>int</td>
+<td>SNMP targets with <code>status=&#39;error&#39;</code></td>
+</tr>
+<tr>
+<td><code>snmp_disabled</code></td>
+<td>int</td>
+<td>SNMP targets with <code>enabled=false</code></td>
+</tr>
+<tr>
+<td><code>l2_neighbor_count</code></td>
+<td>int</td>
+<td>Total L2 neighbors discovered for devices in this network</td>
+</tr>
+<tr>
+<td><code>l2_unresolved_count</code></td>
+<td>int</td>
+<td>L2 neighbors not yet resolved to a known device</td>
+</tr>
+<tr>
+<td><code>last_discovery_at</code></td>
+<td>string?</td>
+<td>Most recent SNMP discovery timestamp (null if never run)</td>
+</tr>
+<tr>
+<td><code>last_l2_enrichment_at</code></td>
+<td>string?</td>
+<td>Most recent L2 enrichment timestamp (null if never run)</td>
+</tr>
+</tbody></table>
+<p><strong>Error:</strong> <code>500 Internal Server Error</code> — Database query failure</p>
+<h4 id="snmp-status-of-a-network">SNMP Status of a Network</h4><pre><code>GET /api/v1/networks/{networkID}/snmp-status?status=errored&amp;limit=100&amp;offset=0
+</code></pre>
+<p>Which devices of a network answer SNMP, one row per device whether it is polled or not. Unlike the poll targets (<code>/snmp/targets</code>, engineer or admin) it shows no address, credential or error text, so every role reads it. Installations advertising <code>api_keys.read_only_network_state</code> allow restricted read-only keys and apply <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">strict scope</a>; older installations answer <code>403</code> to a restricted key.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li><code>status</code> (optional) — Only the devices in this state: <code>active</code> (heard within twice its interval, and not failing), <code>stale</code> (not failing, but not heard for longer than that: the poller is behind, paused or stopped), <code>errored</code> (the latest poll failed), <code>disabled</code> (polling switched off) or <code>no_target</code> (never polled: no target exists)</li>
+<li><code>limit</code> (optional) — Max items to return (default 100, max 1000)</li>
+<li><code>offset</code> (optional) — Items to skip (default 0)</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;data&quot;: [
+    {
+      &quot;device_id&quot;: &quot;33333333-3333-4333-8333-333333333333&quot;,
+      &quot;router_id&quot;: &quot;192.0.2.2&quot;,
+      &quot;hostname&quot;: &quot;fra1-cr1&quot;,
+      &quot;device_type&quot;: &quot;router&quot;,
+      &quot;status&quot;: &quot;errored&quot;,
+      &quot;consecutive_failures&quot;: 3,
+      &quot;last_poll_at&quot;: &quot;2026-01-02T12:00:00Z&quot;,
+      &quot;last_success_at&quot;: &quot;2026-01-01T12:00:00Z&quot;,
+      &quot;last_discovery_at&quot;: &quot;2026-01-01T12:00:00Z&quot;
+    }
+  ],
+  &quot;total&quot;: 1,
+  &quot;limit&quot;: 100,
+  &quot;offset&quot;: 0,
+  &quot;summary&quot;: {
+    &quot;devices&quot;: 2,
+    &quot;active&quot;: 1,
+    &quot;stale&quot;: 0,
+    &quot;errored&quot;: 1,
+    &quot;disabled&quot;: 0,
+    &quot;no_target&quot;: 0
+  }
+}
+</code></pre>
+<ul>
+<li><code>summary</code> counts the whole network whatever <code>status</code> asks; its five states add up to <code>devices</code>.</li>
+<li>Osprey&#39;s own recorders are not listed. An IS-IS router that announces no router ID is, with a <code>router_id</code> in 198.18.0.0/15 that Osprey derives from its system ID.</li>
+<li>A failure shows after the next poll, not at once.</li>
+<li>A router whose counters are polled is judged by that poll; a device without counter polls, such as a switch, by its last discovery, which counts for twice the discovery interval.</li>
+<li><code>notice</code> and <code>advisories</code> are present when the SNMP poller itself has given no sign of life for two minutes (<code>snmp_poller_silent</code>): every state is then as of before.</li>
+<li>The states are about SNMP alone: a device can forward traffic without answering.</li>
+</ul>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> — Unknown <code>status</code>, a scope selector, or a repeated parameter</li>
+<li><code>404 Not Found</code> — Network does not exist</li>
+</ul>
+<h4 id="routers-that-do-not-follow-the-computation">Routers That Do Not Follow the Computation</h4><pre><code>GET /api/v1/networks/{networkID}/route-deviations?status=deviates&amp;limit=100&amp;offset=0
+GET /api/v1/devices/{deviceID}/route-deviations
+</code></pre>
+<p>Osprey computes routes from the protocols. A router can be told otherwise, by a static route, a filter or another administrative distance; the protocol then still says what Osprey computes, and the router does something else. Once a day, and after a change of its running configuration where the router tells when that was, Osprey reads the routing table a router has installed and holds it against the routes it computes for that router. The first read says per router whether it follows, the second also names each route that deviates.</p>
+<p><strong>What a deviation says.</strong> The router has another route than Osprey computes. It does not say why: only a static route is certain, because the routing table names the protocol. A deviation counts after a second reading, at least 20 minutes later, shows it again. Policy-based routing is in no routing table and stays invisible.</p>
+<p>Every role reads both. Installations advertising <code>api_keys.read_only_route_deviations</code> have them, and restricted read-only keys can use them there, keys issued earlier included; an API key bound to networks reads its own.</p>
+<p><strong>Query parameters</strong> (the network read; the device read takes none):</p>
+<ul>
+<li><code>status</code> (optional) — Only the tables in this state: <code>follows</code>, <code>deviates</code>, <code>unconfirmed</code> or <code>not_compared</code></li>
+<li><code>limit</code> (optional) — Max items to return (default 100, max 1000)</li>
+<li><code>offset</code> (optional) — Items to skip (default 0)</li>
+</ul>
+<p><strong>Response of the network read:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;data&quot;: [
+    {
+      &quot;device_id&quot;: &quot;33333333-3333-4333-8333-333333333333&quot;,
+      &quot;router_id&quot;: &quot;192.0.2.2&quot;,
+      &quot;hostname&quot;: &quot;fra1-cr1&quot;,
+      &quot;address_family&quot;: &quot;ipv4&quot;,
+      &quot;status&quot;: &quot;deviates&quot;,
+      &quot;reason&quot;: null,
+      &quot;read_at&quot;: &quot;2026-01-02T03:12:00Z&quot;,
+      &quot;next_read_at&quot;: &quot;2026-01-03T03:12:00Z&quot;,
+      &quot;table_routes&quot;: 258,
+      &quot;compared_at&quot;: &quot;2026-01-02T03:12:00Z&quot;,
+      &quot;routes_compared&quot;: 204,
+      &quot;routes_skipped&quot;: 3,
+      &quot;static_only&quot;: 0,
+      &quot;deviations&quot;: 1,
+      &quot;unconfirmed&quot;: 0,
+      &quot;rows_kept&quot;: true
+    }
+  ],
+  &quot;total&quot;: 1,
+  &quot;limit&quot;: 100,
+  &quot;offset&quot;: 0,
+  &quot;summary&quot;: {&quot;tables&quot;: 4, &quot;follows&quot;: 2, &quot;deviates&quot;: 1, &quot;unconfirmed&quot;: 0, &quot;not_compared&quot;: 1}
+}
+</code></pre>
+<p><strong>Response of the device read:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;device_id&quot;: &quot;33333333-3333-4333-8333-333333333333&quot;,
+  &quot;router_id&quot;: &quot;192.0.2.2&quot;,
+  &quot;hostname&quot;: &quot;fra1-cr1&quot;,
+  &quot;tables&quot;: [
+    {&quot;address_family&quot;: &quot;ipv4&quot;, &quot;status&quot;: &quot;deviates&quot;, &quot;reason&quot;: null, &quot;read_at&quot;: &quot;2026-01-02T03:12:00Z&quot;, &quot;next_read_at&quot;: &quot;2026-01-03T03:12:00Z&quot;, &quot;table_routes&quot;: 258, &quot;compared_at&quot;: &quot;2026-01-02T03:12:00Z&quot;, &quot;routes_compared&quot;: 204, &quot;routes_skipped&quot;: 3, &quot;static_only&quot;: 1, &quot;deviations&quot;: 1, &quot;unconfirmed&quot;: 0, &quot;rows_kept&quot;: true}
+  ],
+  &quot;deviations&quot;: [
+    {
+      &quot;address_family&quot;: &quot;ipv4&quot;,
+      &quot;network&quot;: &quot;198.51.100.0/24&quot;,
+      &quot;computed_network&quot;: &quot;198.51.100.0/24&quot;,
+      &quot;kind&quot;: &quot;static&quot;,
+      &quot;computed_type&quot;: &quot;O IA&quot;,
+      &quot;computed_next_hops&quot;: [&quot;192.0.2.1&quot;],
+      &quot;installed_protocol&quot;: &quot;static&quot;,
+      &quot;installed_next_hops&quot;: [&quot;203.0.113.6&quot;],
+      &quot;installed_interface&quot;: &quot;&quot;,
+      &quot;installed_routers&quot;: [&quot;192.0.2.3&quot;],
+      &quot;first_seen_at&quot;: &quot;2026-01-01T03:12:00Z&quot;,
+      &quot;confirmed_at&quot;: &quot;2026-01-01T03:32:00Z&quot;
+    }
+  ],
+  &quot;static_routes&quot;: [
+    {&quot;address_family&quot;: &quot;ipv4&quot;, &quot;network&quot;: &quot;192.0.2.128/25&quot;, &quot;next_hops&quot;: [&quot;203.0.113.9&quot;], &quot;interface&quot;: &quot;&quot;}
+  ]
+}
+</code></pre>
+<p>A row is one table: one address family of one router. A router without a table to compare has one row with <code>address_family</code> null. <code>summary</code> counts all tables of the network whatever <code>status</code> asks, and its four states add up to <code>tables</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>follows</code></td>
+<td>The last reading was compared, and every compared route is as computed</td>
+</tr>
+<tr>
+<td><code>deviates</code></td>
+<td>At least one deviation is confirmed</td>
+</tr>
+<tr>
+<td><code>unconfirmed</code></td>
+<td>Differences were seen once; the next reading confirms or drops them</td>
+</tr>
+<tr>
+<td><code>not_compared</code></td>
+<td>The last reading was not compared, or there was none; <code>reason</code> says why. <strong>Such a router is not known to follow the computation</strong></td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>table_routes</code></td>
+<td>Rows of the routing table at the last reading, null when the router did not say</td>
+</tr>
+<tr>
+<td><code>compared_at</code></td>
+<td>The last comparison. This field and the ones below are of that comparison, also when a later reading was not compared, and null (<code>rows_kept</code> excepted) when there was none</td>
+</tr>
+<tr>
+<td><code>routes_compared</code>, <code>routes_skipped</code></td>
+<td>The computed routes that were held against the table, and those about which nothing is claimed</td>
+</tr>
+<tr>
+<td><code>static_only</code></td>
+<td>Static routes that contradict no computed route: to a network Osprey computes no route to, or the same way as the wider network that holds it. They are no deviation. <code>static_routes</code> of the device read names them, at most 100 for a table. A route kept in reserve with a higher distance is one of these while it is in use: the protocols have then lost the network</td>
+</tr>
+<tr>
+<td><code>deviations</code>, <code>unconfirmed</code></td>
+<td>Confirmed deviations, and differences seen once</td>
+</tr>
+<tr>
+<td><code>rows_kept</code></td>
+<td>False when a table has more than 200 deviations and differences: then only the numbers are kept, and <code>deviations</code> of the device read has no rows for it</td>
+</tr>
+</tbody></table>
+<table>
+<thead>
+<tr>
+<th><code>kind</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>static</code></td>
+<td>A static route is installed where the network computes one, for the whole network or for a part of it; <code>computed_network</code> then names the wider one. Beside a computed default route it is no deviation. Certain</td>
+</tr>
+<tr>
+<td><code>other_protocol</code></td>
+<td>The route of the other link-state protocol (<code>isis</code> or <code>ospf</code>) is installed</td>
+</tr>
+<tr>
+<td><code>next_hops</code></td>
+<td>The computed protocol, by other neighbors</td>
+</tr>
+<tr>
+<td><code>not_installed</code></td>
+<td>The table has no route to the network; <code>installed_protocol</code> is empty and both installed lists are</td>
+</tr>
+</tbody></table>
+<p><code>computed_type</code> and <code>computed_next_hops</code> are as in the <a href="api-topology-read.html#get-device-rib">computed RIB</a>. <code>installed_next_hops</code> are addresses as the router reports them, link-local ones for IPv6, and <code>installed_routers</code> the router IDs of those Osprey knows as neighbors. <code>installed_interface</code> names the interface of an installed route without a next-hop address: with a null interface, <code>Null0</code> on Cisco, the router discards the traffic. In a row with <code>confirmed_at</code> null the deviation was seen once. A deviation that is gone at the next comparison is removed; a present one was last seen at <code>compared_at</code>.</p>
+<table>
+<thead>
+<tr>
+<th><code>reason</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>not_yet_compared</code></td>
+<td>The table is due, or was read a moment ago</td>
+</tr>
+<tr>
+<td><code>not_polled</code></td>
+<td>The router has no enabled SNMP target</td>
+</tr>
+<tr>
+<td><code>polling_paused</code></td>
+<td>Polling is paused for the network</td>
+</tr>
+<tr>
+<td><code>no_answer</code></td>
+<td>The router did not answer</td>
+</tr>
+<tr>
+<td><code>too_many_routes</code></td>
+<td>More than 20,000 routes: the table is not read</td>
+</tr>
+<tr>
+<td><code>table_not_offered</code></td>
+<td>The router offers no routing table of this family over SNMP</td>
+</tr>
+<tr>
+<td><code>table_incomplete</code></td>
+<td>Fewer or more rows were read than the router counts</td>
+</tr>
+<tr>
+<td><code>comparison_outdated</code></td>
+<td>The last comparison is more than two days old</td>
+</tr>
+<tr>
+<td><code>topology_not_current</code></td>
+<td>No recorder confirmed an area of the router after the reading, or one reads that area incompletely</td>
+</tr>
+<tr>
+<td><code>topology_exported</code></td>
+<td>An area is known from BGP-LS only, which does not carry every route</td>
+</tr>
+<tr>
+<td><code>area_not_recorded</code></td>
+<td>The router says it is in several areas, or in both IS-IS levels, and Osprey records one</td>
+</tr>
+<tr>
+<td><code>routers_refused_by_license</code></td>
+<td>The license has no room for every router reported there</td>
+</tr>
+<tr>
+<td><code>routes_not_computed</code></td>
+<td>The router has OSPF or IS-IS routes Osprey does not compute, so a part of the network is missing</td>
+</tr>
+<tr>
+<td><code>computation_differs</code></td>
+<td>More than a quarter of the compared routes differ: the computation is about another network than the router sees</td>
+</tr>
+<tr>
+<td><code>no_computed_routes</code></td>
+<td>No computed route of this router can be compared</td>
+</tr>
+<tr>
+<td><code>computation_too_large</code>, <code>computation_failed</code></td>
+<td>The computation exceeds the size of one analysis, or failed</td>
+</tr>
+<tr>
+<td><code>eigrp_routes_not_computed</code></td>
+<td>The router runs EIGRP only. Osprey reads those routes from the router, so there is nothing to compare them with</td>
+</tr>
+<tr>
+<td><code>vrf_only</code></td>
+<td>The router is known in VRFs only, and the table that is read is the global one</td>
+</tr>
+<tr>
+<td><code>several_networks</code></td>
+<td>The router belongs to more than one network</td>
+</tr>
+<tr>
+<td><code>no_area</code></td>
+<td>The router is in no routing area</td>
+</tr>
+</tbody></table>
+<ul>
+<li>A client must accept a reason it does not know.</li>
+<li>For IS-IS over IPv6, and for OSPF in an area with a virtual link, only the protocol of the installed route is compared: no <code>next_hops</code> and no <code>not_installed</code>.</li>
+<li>Nothing is claimed about a route the router announces itself, a network it is attached to, a network with a BGP, EIGRP or other route, a route by which the protocol itself discards the rest of a summary, a static route that discards and has routes to parts of its network beside it, a next hop Osprey cannot place, or fewer equal-cost next hops when the router never has more.</li>
+<li>A path that crosses such a router carries the advisory <code>router_deviates</code>, and <code>POST /simulation/evaluate</code> names the ones in its scope in <code>notices</code>. When the comparisons could not be read, both say so with <code>router_deviations_not_read</code>. The path itself still follows the computed route.</li>
+<li>Where a path ends for want of a route, or none is found, <code>static_route_to_destination</code> names the static route that router has installed to the destination. Where a path leaves the network at a router that announces the external route from a static one, it names that one: with <code>Null0</code> the router drops the traffic to which it has no more specific route.</li>
+<li>In the web interface: <strong>Reports &gt; Diagnostics &gt; Route Deviations</strong>, and the warning on a path.</li>
+</ul>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> — Unknown <code>status</code>, a scope selector, or a repeated parameter</li>
+<li><code>404 Not Found</code> — Network or device does not exist</li>
+</ul>
+<h4 id="autonomous-systems">Autonomous Systems</h4><pre><code>GET /api/v1/networks/{networkID}/autonomous-systems?limit=100&amp;offset=0
+</code></pre>
+<p>List all autonomous systems within a network. Supports <a href="api-pagination.html#pagination">pagination</a>.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li><code>limit</code> (optional) — Max items to return (default 100, max 1000)</li>
+<li><code>offset</code> (optional) — Items to skip (default 0)</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code> — Paginated envelope</p>
+<pre><code class="language-json">{
+  &quot;data&quot;: [
+    {
+      &quot;id&quot;: &quot;uuid&quot;,
+      &quot;network_id&quot;: &quot;uuid&quot;,
+      &quot;asn&quot;: 65000,
+      &quot;name&quot;: &quot;AS65000&quot;,
+      &quot;description&quot;: &quot;Primary AS&quot;,
+      &quot;created_at&quot;: &quot;2024-01-01T00:00:00Z&quot;,
+      &quot;updated_at&quot;: &quot;2024-01-01T00:00:00Z&quot;
+    }
+  ],
+  &quot;total&quot;: 1,
+  &quot;limit&quot;: 100,
+  &quot;offset&quot;: 0
+}
+</code></pre>
+<pre><code>GET /api/v1/networks/{networkID}/autonomous-systems/{asID}
+</code></pre>
+<p>Get a single AS by ID.</p>
+<p><strong>Response:</strong> <code>200 OK</code> (single AS object)</p>
+<p><strong>Error:</strong> <code>404 Not Found</code></p>
+<h4 id="routing-domains">Routing Domains</h4><pre><code>GET /api/v1/networks/{networkID}/autonomous-systems/{asID}/routing-domains?limit=100&amp;offset=0
+</code></pre>
+<p>List all routing domains within an AS. Supports <a href="api-pagination.html#pagination">pagination</a>.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li><code>limit</code> (optional) — Max items to return (default 100, max 1000)</li>
+<li><code>offset</code> (optional) — Items to skip (default 0)</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code> — Paginated envelope</p>
+<pre><code class="language-json">{
+  &quot;data&quot;: [
+    {
+      &quot;id&quot;: &quot;uuid&quot;,
+      &quot;as_id&quot;: &quot;uuid&quot;,
+      &quot;name&quot;: &quot;Global&quot;,
+      &quot;description&quot;: &quot;Global routing table&quot;,
+      &quot;type&quot;: &quot;global&quot;,
+      &quot;rd&quot;: null,
+      &quot;created_at&quot;: &quot;2024-01-01T00:00:00Z&quot;,
+      &quot;updated_at&quot;: &quot;2024-01-01T00:00:00Z&quot;
+    }
+  ],
+  &quot;total&quot;: 1,
+  &quot;limit&quot;: 100,
+  &quot;offset&quot;: 0
+}
+</code></pre>
+<pre><code>GET /api/v1/networks/{networkID}/autonomous-systems/{asID}/routing-domains/{rdID}
+</code></pre>
+<p>Get a single routing domain by ID.</p>
+<p><strong>Response:</strong> <code>200 OK</code> (single routing domain object)</p>
+<p><strong>Error:</strong> <code>404 Not Found</code></p>
+<h4 id="protocol-instances">Protocol Instances</h4><pre><code>GET /api/v1/networks/{networkID}/autonomous-systems/{asID}/routing-domains/{rdID}/protocol-instances?limit=100&amp;offset=0
+</code></pre>
+<p>List all protocol instances within a routing domain. Supports <a href="api-pagination.html#pagination">pagination</a>.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li><code>limit</code> (optional) — Max items to return (default 100, max 1000)</li>
+<li><code>offset</code> (optional) — Items to skip (default 0)</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code> — Paginated envelope</p>
+<pre><code class="language-json">{
+  &quot;data&quot;: [
+    {
+      &quot;id&quot;: &quot;uuid&quot;,
+      &quot;routing_domain_id&quot;: &quot;uuid&quot;,
+      &quot;protocol&quot;: &quot;ospfv2&quot;,
+      &quot;process_id&quot;: &quot;1&quot;,
+      &quot;address_family&quot;: &quot;ipv4&quot;,
+      &quot;description&quot;: &quot;Primary OSPF instance&quot;,
+      &quot;created_at&quot;: &quot;2024-01-01T00:00:00Z&quot;,
+      &quot;updated_at&quot;: &quot;2024-01-01T00:00:00Z&quot;
+    }
+  ],
+  &quot;total&quot;: 1,
+  &quot;limit&quot;: 100,
+  &quot;offset&quot;: 0
+}
+</code></pre>
+<pre><code>GET /api/v1/networks/{networkID}/autonomous-systems/{asID}/routing-domains/{rdID}/protocol-instances/{piID}
+</code></pre>
+<p>Get a single protocol instance by ID.</p>
+<p><strong>Response:</strong> <code>200 OK</code> (single protocol instance object)</p>
+<p><strong>Error:</strong> <code>404 Not Found</code></p>
+<h4 id="areas">Areas</h4><pre><code>GET /api/v1/networks/{networkID}/autonomous-systems/{asID}/routing-domains/{rdID}/protocol-instances/{piID}/areas?limit=100&amp;offset=0
+</code></pre>
+<p>List all areas within a protocol instance. Supports <a href="api-pagination.html#pagination">pagination</a>.</p>
+<p><strong>Query parameters:</strong></p>
+<ul>
+<li><code>limit</code> (optional) — Max items to return (default 100, max 1000)</li>
+<li><code>offset</code> (optional) — Items to skip (default 0)</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code> — Paginated envelope</p>
+<pre><code class="language-json">{
+  &quot;data&quot;: [
+    {
+      &quot;id&quot;: &quot;uuid&quot;,
+      &quot;protocol_instance_id&quot;: &quot;uuid&quot;,
+      &quot;area_id&quot;: &quot;0.0.0.0&quot;,
+      &quot;area_type&quot;: &quot;normal&quot;,
+      &quot;name&quot;: &quot;Area 0&quot;,
+      &quot;description&quot;: &quot;Backbone area&quot;,
+      &quot;created_at&quot;: &quot;2024-01-01T00:00:00Z&quot;,
+      &quot;updated_at&quot;: &quot;2024-01-01T00:00:00Z&quot;
+    }
+  ],
+  &quot;total&quot;: 1,
+  &quot;limit&quot;: 100,
+  &quot;offset&quot;: 0
+}
+</code></pre>
+<pre><code>GET /api/v1/networks/{networkID}/autonomous-systems/{asID}/routing-domains/{rdID}/protocol-instances/{piID}/areas/{areaID}
+</code></pre>
+<p>Get a single area by ID.</p>
+<p><strong>Response:</strong> <code>200 OK</code> (single area object)</p>
+<p><strong>Error:</strong> <code>404 Not Found</code></p>
+<h4 id="hierarchy-tree-bulk-query">Hierarchy Tree (Bulk Query)</h4><pre><code>GET /api/v1/hierarchy/tree
+</code></pre>
+<p>Returns the entire hierarchy tree in a single query (optimized for sidebar rendering).
+The response is an object with a <code>networks</code> array, not a bare array. To choose a
+device/event scope, traverse each network&#39;s autonomous systems, routing domains
+and protocol instances, then use the area&#39;s <code>id</code> UUID as the <code>area_id</code> query
+parameter. Its <code>area_id</code> property is the routing-protocol label, not that UUID.
+Each level carries the fields of its own list read as well, such as the polling settings of a network.</p>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{&quot;networks&quot;: [
+  {
+    &quot;id&quot;: &quot;...&quot;, &quot;name&quot;: &quot;Production&quot;,
+    &quot;autonomous_systems&quot;: [
+      {
+        &quot;id&quot;: &quot;...&quot;, &quot;network_id&quot;: &quot;...&quot;, &quot;name&quot;: &quot;AS 65000&quot;, &quot;asn&quot;: 65000,
+        &quot;routing_domains&quot;: [
+          {
+            &quot;id&quot;: &quot;...&quot;, &quot;as_id&quot;: &quot;...&quot;, &quot;name&quot;: &quot;Global&quot;,
+            &quot;protocol_instances&quot;: [
+              {
+                &quot;id&quot;: &quot;...&quot;, &quot;protocol&quot;: &quot;ospfv2&quot;, &quot;address_family&quot;: &quot;ipv4&quot;,
+                &quot;areas&quot;: [
+                  { &quot;id&quot;: &quot;...&quot;, &quot;area_id&quot;: &quot;0.0.0.0&quot;, &quot;collectors&quot;: [], &quot;covering_recorders&quot;: [] }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]}
+</code></pre>
+<p>Each area object carries <code>collectors</code> (the area&#39;s own home recorders — <code>collector_config</code> rows whose <code>area_id</code> is this area) and <code>covering_recorders</code> (read-only: recorders homed in a <em>different</em> area that also publish topology for this one — e.g. an IS-IS multi-area SNMP crawler seeded in the backbone that feeds each L1 area, or the SNMP side of an area also watched over GRE). Home collectors and covering recorders both carry the optional verified-health fields <code>verification_state</code>, <code>last_verified_at</code>, <code>verification_reason_code</code>, <code>lsdb_truncated</code>, <code>lsdb_lsa_count</code>, and <code>lsdb_truncated_at</code>. <code>verification_state</code> is <code>unknown</code>, <code>verified</code>, <code>pending</code>, <code>unreachable</code>, or <code>truncated</code>. It is health/UI evidence only: a retained degraded recorder continues to suppress BGP-LS overlap until its retention lease ends or the operator disables/deletes it.</p>
+<p>EIGRP home <code>collectors</code> and <code>covering_recorders</code> additionally carry optional
+<code>last_observed_at</code> (RFC3339), read from their own AS/AF context&#39;s
+<code>collector_area_coverage.last_seen</code> in the hierarchy response.
+This is the last poll observing that context (debounced per recorder/area), not
+the home recorder&#39;s <code>last_data_at</code>, a retention heartbeat, a complete route-table
+walk or proof that all devices were reached. The sidebar labels it <strong>Last IPv6
+observation</strong> (or IPv4), separately from recorder process status. It is omitted
+for non-EIGRP sources, home recorders without a coverage row, ordinary collector
+CRUD responses, and multi-area deletion-guard records. Older API
+responses without it remain supported and render unavailable freshness.</p>
+<p>An active IS-IS bootstrap parent additionally carries <code>isis_bootstrap: { generation_id, phase, handoff_started_at?, desired_count, acked_count, areas[] }</code>. Each area entry contains only orchestration identifiers, selected target, management source, acknowledgement, and retry timing. The object is derived from <code>collector_state</code>, sorted, and returned only when its embedded config version matches the collector row; raw state and credentials are never exposed. After handoff, transient status disappears and durable completion remains under <code>collector.config.isis_bootstrap</code>. Fully marked managed IS-IS child rows are read-only: update, toggle, and delete return <code>409</code>. A successfully transferred child instead carries derived <code>bootstrap_provisioned: true</code>; it is operator-owned and supports normal CRUD while its bootstrap identity and provenance fields remain immutable.</p>
+<hr>
+</main></html>

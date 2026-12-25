@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unknown objects — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="unknown-objects">Unknown objects</h3><p>Available from 1.6.0 on installations that advertise <code>api.unknown_object</code> in
+<a href="api-api-capabilities.html#api-capabilities"><code>/capabilities</code></a>. A read that names an object the server
+does not have, or an object of another kind (a device where an area is asked),
+answers <code>404</code> with code <code>NOT_FOUND</code> and the parameter in <code>field</code>:</p>
+<pre><code class="language-json">{&quot;error&quot;: {&quot;code&quot;: &quot;NOT_FOUND&quot;, &quot;message&quot;: &quot;area_id names no object of its kind on this server&quot;, &quot;field&quot;: &quot;area_id&quot;}}
+</code></pre>
+<p>Older installations answer most of these requests with <code>200</code> and an empty or
+zero result: no devices, no single point of failure, no conflicts. That reads
+as a statement about the network, while nothing was examined.</p>
+<ul>
+<li><strong>Which reads.</strong> Every <code>GET</code> a read-only key can reach, except the reads of
+Osprey&#39;s discovery configuration, which already answer <code>404</code>; for every
+caller, signed-in sessions included.</li>
+<li><strong>Which names.</strong> The scope selector that applies (<code>area_ids</code>, <code>area_id</code>,
+<code>pi_id</code>, <code>rd_id</code>, <code>network_id</code>, <code>as_id</code>: the first that has a value; one
+unknown area in <code>area_ids</code> refuses the whole list), the network or device in
+the path, the devices and links an analysis names, <code>device_id</code> on the MPLS-TE
+tunnels, L3VPN VRFs and pseudowires of a network, <code>as_id</code> and <code>device_id</code> on
+<code>/bgp/peers</code> and <code>/bgp/routes</code>, and <code>area_id</code> on alerts, incidents and the
+neighbors of a device.</li>
+<li><strong>A deleted area is not unknown</strong> where its recorded history can still answer:
+on every read with <code>at</code>, and on events, the event feed, alerts, incidents, the
+change summary, the topology diff, the stability report and the two snapshot
+reads.</li>
+<li><strong>An analysis with <code>at</code></strong> looks a device or link that has gone since up in the
+recorded state, and only its absence there is a <code>404</code>;
+<code>/devices/{deviceID}/rib</code> without <code>area_id</code> then says <code>coverage: &quot;unavailable&quot;</code> in <code>history_scope</code> instead.</li>
+<li><strong>For a <a href="api-api-keys.html#network-bound-api-keys">network-bound key</a></strong> an object of another
+network gets the same answer as one that does not exist.</li>
+<li><strong>A filter on recorded rows</strong> names no object of the inventory: a router that
+was removed keeps its events. <code>router_id</code> on events and alerts, and <code>entity_id</code>
+on events, are a <code>404</code> when nothing at all is recorded of the value: no device,
+no event and no alert has it. A router that is known and quiet, or that was
+removed and left events, keeps its empty list. <code>rule_id</code> on alerts, <code>target_id</code>
+on <code>/bgp/peers</code> and <code>selecting_device_id</code> on <code>/bgp/routes</code> name an object as the
+others do.</li>
+<li><strong>Not covered:</strong> text that is matched and not an identifier: a prefix, a next
+hop, a community, the name of a VRF, an area label, and <code>adv_router</code> on <code>/lsdb</code>,
+where an empty answer is itself the statement that this router originated
+nothing there. A malformed identifier stays a <code>400</code>, as described with each
+endpoint.</li>
+</ul>
+<p>An empty <code>200</code> then still says only what Osprey recorded; whether that is
+complete is for <a href="api-observation-coverage.html#observation-coverage">observation coverage</a> to say.</p>
+</main></html>

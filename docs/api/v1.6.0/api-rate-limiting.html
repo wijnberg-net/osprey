@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rate Limiting — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="rate-limiting">Rate Limiting</h3><table>
+<thead>
+<tr>
+<th>Scope</th>
+<th>Keyed by</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>All authenticated endpoints, before authentication</td>
+<td>Client IP address</td>
+<td>6000 requests per minute (burst 400)</td>
+</tr>
+<tr>
+<td>All authenticated endpoints, after authentication</td>
+<td>Each API key (by its ID) and each signed-in user</td>
+<td>3000 requests per minute (burst 200)</td>
+</tr>
+<tr>
+<td><code>POST /auth/login</code></td>
+<td>Client IP address</td>
+<td>5 requests per minute</td>
+</tr>
+<tr>
+<td><code>PUT /auth/password</code></td>
+<td>Client IP address</td>
+<td>3 requests per minute</td>
+</tr>
+<tr>
+<td><code>POST /auth/refresh</code></td>
+<td>Client IP address</td>
+<td>30 requests per minute (burst 15)</td>
+</tr>
+</tbody></table>
+<p>API keys and browser sessions behind one address have separate budgets after authentication, so a key that spends its own budget is refused while the browser session is not. The gate before authentication still counts every request from the address: once the clients behind one address together exceed it, all their requests are refused, before authentication.</p>
+<p>When rate-limited, the server responds with <code>429 Too Many Requests</code>, code <code>RATE_LIMITED</code>, and a <code>Retry-After</code> header that says in whole seconds when the bucket next allows a request (at least 1). It used to be a constant <code>60</code>.</p>
+</main></html>
