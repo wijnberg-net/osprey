@@ -4,8 +4,9 @@
 
 Osprey brings topology, routing data, traffic measurements, and history into one
 web interface. Use it to investigate outages, follow paths across routing domains,
-and assess planned changes using the data available from your network.
-No software agents are installed on routers, and Osprey does not advertise routes
+and assess planned changes using the data available from your network. The same
+answers are available to scripts and AI agents through a documented API.
+Nothing is installed on routers, and Osprey does not advertise routes
 through BGP or forward user traffic.
 
 [Website](https://www.wijnberg.net/) ·
@@ -45,6 +46,10 @@ shown alongside the result.
   BGP-LS provides exported topology through BMP or a direct BGP session.
   Device and link details show how each was learned: from a link-state
   database, an SNMP MIB or a router export.
+- **Give an agent the network, not a guess.** An AI agent can look up the
+  topology, follow a path, simulate a failure and explain an incident through a
+  read-only API key. Answers say what they are based on, and what was not
+  observed. See [For agents and automation](#for-agents-and-automation).
 - **Connect routing changes with services.** Replay BGP path changes, compare
   two points on the AS Flow timeline, and inspect individual autonomous systems.
   Overlay MPLS tunnels, L3VPNs, VPWS/VPLS services and EVPN membership on the
@@ -114,17 +119,48 @@ licenses include a 30-day grace period for exceeding the device limit or
 reaching expiry. To upgrade, upload a license key in the web UI. For
 Professional or Enterprise licensing, contact **[sales@wijnberg.net](mailto:sales@wijnberg.net)**.
 
-## API & integrations
+## For agents and automation
 
-Building an integration? Start with [API & Integrations](https://github.com/wijnberg-net/osprey/wiki/API-and-Integrations).
-The [API reference for 1.6.0](https://www.wijnberg.net/api/v1.6.0/) covers the current release; [older editions](https://www.wijnberg.net/api/) remain available. Releases
-from 1.4.3 also provide `openapi.json` as a download. The specification covers
-88 operations in 1.6.0, not the complete API: 69 observation operations and the
-19 analysis operations a read-only key with the analysis grant can run. A compact
-`agent-catalog.json` of the same operations sits beside it in the reference.
-`openapi-manage.json` describes the 29 operations of a key that may manage
-Osprey's own discovery in its networks, off until an administrator allows it;
-`agent-guide.html` tells an agent how to use it. No key can configure a router.
+What an engineer looks up in Osprey, a script or an AI agent can ask over the API:
+which routers border an area, what a link failure would cut off, why a path runs as
+it does, what changed last night, and which devices do not answer SNMP.
+
+- **Read-only by default.** A new key reads and changes nothing. You can limit it
+  to certain networks, and decide whether it may also run analyses. No key can
+  configure a router.
+- **Answers that say what they rest on.** Osprey reports when data is old, when a
+  source was not heard and when nothing was checked, so that "no problems found" is
+  not confused with "nobody looked". A question it cannot answer exactly is refused.
+- **Analysis included.** Paths, computed routing tables, failure simulations and
+  the dependency report run on the server; an agent does not have to rebuild
+  the network from raw tables.
+- **An agent can keep Osprey itself in order.** With the *manage grant* it adds and
+  corrects poll targets and recorders, plans maintenance and acknowledges alerts,
+  in its own networks only. This is off until an administrator allows it.
+
+Create a key under **Admin > Users & Security > API Keys**, and start here:
+
+```bash
+# What does this installation offer?
+curl -H "X-API-Key: $OSPREY_API_KEY" https://your-server/api/v1/capabilities
+
+# Which networks are there?
+curl -H "X-API-Key: $OSPREY_API_KEY" https://your-server/api/v1/networks
+
+# Which routers do something else than their protocols say?
+curl -H "X-API-Key: $OSPREY_API_KEY" \
+  "https://your-server/api/v1/networks/<network-id>/route-deviations"
+```
+
+| For | Read |
+|---|---|
+| A first integration | [API & Integrations](https://github.com/wijnberg-net/osprey/wiki/API-and-Integrations) |
+| An agent, reading | [`agent-catalog.json`](https://www.wijnberg.net/api/v1.6.0/agent-catalog.json): the 88 operations in short form |
+| An agent that manages discovery | [Agent guide](https://www.wijnberg.net/api/v1.6.0/agent-guide.html) and [`openapi-manage.json`](https://www.wijnberg.net/api/v1.6.0/openapi-manage.json) |
+| Generating a client | [`openapi.json`](https://www.wijnberg.net/api/v1.6.0/openapi.json): 69 reads and 19 analyses |
+| Everything | [API reference for 1.6.0](https://www.wijnberg.net/api/v1.6.0/) · [older editions](https://www.wijnberg.net/api/) |
+
+Your own installation serves the same reference at `/api-reference/`.
 
 ---
 
@@ -169,6 +205,8 @@ topologies are not supported.
 
 - SNMP v2c/v3 polling: per-interface utilization, errors, bandwidth, vendor detection
 - On-demand 10-second boost polling when inspecting a link
+- Traffic report: load, volume and errors of every port over a day, a week, a month or a year
+- Configured and working state of every port
 - Traffic graphs with hourly history and 24h, 7d and 30d viewing windows
 - Congestion and error alerting with sustained-sample filtering
 
@@ -192,6 +230,9 @@ topologies are not supported.
   alternatives and bind repair instructions to advertised SIDs where possible.
   Missing or ambiguous evidence is explained, and results describe advertised
   repair options rather than installed TI-LFA state.
+- **Installed against computed routes.** Osprey reads the routing table of each
+  router once a day and names the routes that differ from what the protocols say,
+  such as a static route that overrules the IGP.
 - Per-router routing table with step-by-step cost explanation
 - BGP prefix search (exact, longest-match, covered) with CSV export
 - SPF tree visualization from any device with cost annotations
