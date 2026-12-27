@@ -1,0 +1,116 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dependency impact report — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="post-apiv1reportsdependency-impact">Dependency impact report <!-- topic: post-apiv1reportsdependency-impact --></h3><p><code>POST /api/v1/reports/dependency-impact</code></p>
+<pre><code>POST /api/v1/reports/dependency-impact
+</code></pre>
+<p>Computes detailed impact for a specific failure scenario (drill-down from overview).</p>
+<p><strong>Auth:</strong> Any authenticated user.</p>
+<p><strong>Request body:</strong></p>
+<pre><code class="language-json">{
+  &quot;scenario_type&quot;: &quot;peer_as&quot;,
+  &quot;scenario_id&quot;: &quot;64512&quot;,
+  &quot;pi_id&quot;: &quot;uuid&quot;,
+  &quot;as_id&quot;: &quot;uuid&quot;
+}
+</code></pre>
+<ul>
+<li><code>scenario_type</code> -- One of: <code>peer_as</code>, <code>srlg</code>, <code>device</code>, <code>critical_pair</code></li>
+<li><code>scenario_id</code> -- Entity identifier (peer AS number, SRLG UUID, device UUID, or two different link UUIDs separated by a comma)</li>
+<li><code>pi_id</code> (optional) -- Protocol Instance for topology scope</li>
+<li><code>area_ids</code> (optional) -- Areas for topology scope, instead of <code>pi_id</code>. One of the two is required for <code>srlg</code>, <code>device</code> and <code>critical_pair</code></li>
+<li><code>as_id</code> (optional) -- Autonomous System for BGP scope. Required for <code>peer_as</code>, unless <code>area_ids</code> lie in one autonomous system</li>
+</ul>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;scenario_type&quot;: &quot;peer_as&quot;,
+  &quot;scenario_id&quot;: &quot;64512&quot;,
+  &quot;isolated_devices&quot;: [
+    { &quot;device_id&quot;: &quot;uuid&quot;, &quot;router_id&quot;: &quot;10.0.0.5&quot;, &quot;hostname&quot;: &quot;branch-1&quot;, &quot;stub_networks&quot;: 3, &quot;external_routes&quot;: 1, &quot;ipv4_space&quot;: 768, &quot;cidr_equiv&quot;: &quot;/22.4&quot; }
+  ],
+  &quot;prefix_impact&quot;: {
+    &quot;excluded_external_routes&quot;: 0,
+    &quot;total_stub_networks&quot;: 5,
+    &quot;total_external_routes&quot;: 2,
+    &quot;total_ipv4_space&quot;: 1280,
+    &quot;cidr_equiv&quot;: &quot;/21.7&quot;
+  },
+  &quot;peer_as_dependency&quot;: {
+    &quot;total_prefixes&quot;: 150,
+    &quot;no_alternative&quot;: 45,
+    &quot;with_alternative&quot;: 105,
+    &quot;ipv4_space_lost&quot;: 32768,
+    &quot;cidr_equiv&quot;: &quot;/17.0&quot;,
+    &quot;transit_prefixes&quot;: 12,
+    &quot;prefixes&quot;: [
+      { &quot;prefix&quot;: &quot;10.2.0.0/16&quot;, &quot;has_alternative&quot;: false, &quot;ipv4_space&quot;: 65536, &quot;cidr_equiv&quot;: &quot;/16.0&quot;, &quot;origin_as&quot;: 64513 }
+    ]
+  },
+  &quot;computation_time_ms&quot;: 85
+}
+</code></pre>
+<p>For device/SRLG/critical-pair isolation scenarios, <code>prefix_impact.excluded_external_routes</code>
+counts excluded stored Type-5 advertisements across the isolated devices, in the
+areas of the scope. One batched count query serves all isolated devices. Those advertisements do not contribute to external route counts
+or address-space impact. The LSDB browser retains the evidence; lookup failure
+fails the impact request. This field does not reinterpret BGP peer-AS impact.</p>
+<p><strong>Which prefixes are counted.</strong> <code>stub_networks</code>, <code>external_routes</code> and the address space are those of the areas of the scope, and a prefix with a row in several of these areas counts once. A router that OSPFv2 cuts off can still carry its IPv6 prefixes, so ask for each protocol instance. Before, the prefixes of every instance of the router were counted, one for each area.</p>
+<p><strong>Aborting a request.</strong> A client that closes the request before the answer is ready stops the computation on the server, as the dependency report does when the user collapses the row, when the report reloads for another selection or scorecard window, and when the panel closes. For <code>device</code>, <code>srlg</code> and <code>critical_pair</code>, the walk over the topology checks the request before each device it visits, and the route reads check it before each isolated device; once the client has gone they take no further step. The handler then answers nothing and the server&#39;s request log records the status <code>499</code>, nginx&#39;s code for a request its client closed. A route read that the abort breaks off is part of that stop. Any other read that the abort breaks off (the topology, the SRLG members, the peer-AS dependency or the exclusion count) can instead end the request as a failed read (<code>500</code>). Before, an aborted request went on through every remaining isolated device, whose reads then failed and left it out, and ended as <code>500</code> at the exclusion count.</p>
+<p><strong>A read that fails.</strong> A read of an isolated device&#39;s stub networks or external routes that fails without an abort answers <code>500</code>. Before, that device was left out of <code>isolated_devices</code>, and the totals with it: the answer named fewer isolated devices than the failure isolates. A read of the scope that fails (the areas of <code>pi_id</code>, the autonomous system of <code>area_ids</code>) answers <code>500</code> too. Before, the request went on without the areas or without the AS.</p>
+<p><strong>What is refused.</strong> An impact is answered only for a scenario that was applied to the scope. Installations advertising <code>analysis.dependency_refusal</code> refuse the rest:</p>
+<table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>An identifier that is no UUID: <code>pi_id</code>, <code>as_id</code>, an entry of <code>area_ids</code>, the <code>scenario_id</code> of <code>device</code> and <code>srlg</code>, either link of <code>critical_pair</code></td>
+<td><code>400</code>, code <code>VALIDATION_ERROR</code>, the parameter in <code>field</code></td>
+</tr>
+<tr>
+<td>A <code>critical_pair</code> that does not name two different links; a <code>peer_as</code> that is no AS number from 1 to 4294967295</td>
+<td><code>400</code>, <code>field: &quot;scenario_id&quot;</code></td>
+</tr>
+<tr>
+<td><code>pi_id</code> together with <code>area_ids</code></td>
+<td><code>400</code>, <code>field: &quot;area_ids&quot;</code>. One of the two would be ignored</td>
+</tr>
+<tr>
+<td><code>peer_as</code> without <code>as_id</code>, when <code>area_ids</code> lie in more than one autonomous system</td>
+<td><code>400</code>, <code>field: &quot;as_id&quot;</code></td>
+</tr>
+<tr>
+<td><code>pi_id</code> that names no protocol instance, or one that holds no area</td>
+<td><code>404</code>, code <code>NOT_FOUND</code>, <code>field: &quot;pi_id&quot;</code></td>
+</tr>
+<tr>
+<td><code>device</code>, or a link of <code>critical_pair</code>, that is not in the topology of the scope</td>
+<td><code>404</code>, <code>field: &quot;scenario_id&quot;</code></td>
+</tr>
+<tr>
+<td><code>srlg</code> that does not exist</td>
+<td><code>404</code>, <code>field: &quot;scenario_id&quot;</code></td>
+</tr>
+<tr>
+<td><code>peer_as</code> with which the autonomous system has no BGP session, also when <code>as_id</code> names no autonomous system</td>
+<td><code>404</code>, <code>field: &quot;scenario_id&quot;</code></td>
+</tr>
+<tr>
+<td><code>peer_as</code> whose <code>area_ids</code> lie in no autonomous system</td>
+<td><code>404</code>, <code>field: &quot;area_ids&quot;</code></td>
+</tr>
+<tr>
+<td><code>srlg</code> without member links, or with none of them in the topology of the scope</td>
+<td><code>422</code>, code <code>SCENARIO_NOT_EVALUATED</code>, <code>field: &quot;scenario_id&quot;</code></td>
+</tr>
+</tbody></table>
+<p>Before, a device, link or SRLG the scope does not hold answered <code>200</code> without isolated devices, a protocol instance without areas did the same, and a peer AS without a session answered a dependency of zero prefixes. Each reads as a failure that costs nothing. An identifier the database could not read as a UUID answered <code>500</code>. An SRLG with some of its links in the scope is computed with those links; the others fail nothing in this scope.</p>
+<p>A <code>200</code> therefore means that the scenario was applied. <code>isolated_devices: []</code> is then a result: the failure cuts no router of the scope off from the rest. It says nothing about paths that change or links that fill up.</p>
+<p><strong>Which part is isolated.</strong> <code>isolated_devices</code> lists the routers outside the largest connected part of what the scenario leaves, in the order of their router IDs. When the scenario leaves equally large parts, as a critical pair in the middle of a ring does, the part that holds the lowest router ID remains and the other is listed: <a href="api-simulation-engineering-mode.html#simulation-remaining-part">Which part of a split network remains</a>. Before, the same request could list either half.</p>
+<p><strong>Recorders.</strong> Osprey&#39;s own recorders are left out of the graph, as the dependency report leaves them out: a recorder is no router of the network and its tunnel no path. Before, a recorder was listed in <code>isolated_devices</code> beside the routers it was attached to, and counted towards which side of a split is the larger one. The impact of a critical pair could then name another side than the report&#39;s <code>small_side</code>.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Missing scope parameter, or one of the requests in the table above</li>
+<li><code>404 Not Found</code>, <code>422 Unprocessable Entity</code> -- See the table above</li>
+</ul>
+<hr>
+</main></html>

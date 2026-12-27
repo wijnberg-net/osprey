@@ -1,0 +1,313 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>System Settings (Admin) — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="system-settings-admin">System Settings (Admin)</h3><h4 id="get-system-settings">Get System Settings</h4><pre><code>GET /api/v1/settings/system
+</code></pre>
+<p>Returns the stored system settings as a flat key/value map (shortened below). A setting that was never stored is absent and has the default of the table under <a href="api-system-settings-admin.html#update-system-settings">Update System Settings</a>; the three that follow the configuration file until somebody sets them are always there, with the value that applies. Only settings that can be written are there (from 1.6.0): keys of earlier versions, such as <code>snmp.counters_enabled</code> (polling is set per network since, with <code>PUT /api/v1/networks/{networkID}</code>), are left out. Admin-only.</p>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;topology.stale_retention_hours&quot;: &quot;168&quot;,
+  &quot;retention.events_days&quot;: &quot;90&quot;,
+  &quot;retention.snapshots_days&quot;: &quot;30&quot;,
+  &quot;retention.ssh_sessions_days&quot;: &quot;90&quot;,
+  &quot;snmp.stats_retention_days&quot;: &quot;30&quot;,
+  &quot;security.min_password_length&quot;: &quot;8&quot;,
+  &quot;routing.ad.ospfv2&quot;: &quot;110&quot;,
+  &quot;display.device_name_mode&quot;: &quot;hostname&quot;,
+  &quot;display.area_format&quot;: &quot;dotted_quad&quot;,
+  &quot;ssh.allow_telnet_fallback&quot;: &quot;false&quot;
+}
+</code></pre>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>401 Unauthorized</code> -- Missing or invalid access token</li>
+<li><code>403 Forbidden</code> -- Non-admin user</li>
+</ul>
+<h4 id="update-system-settings">Update System Settings</h4><pre><code>PUT /api/v1/settings/system
+</code></pre>
+<p>Updates one or more system settings. Only known keys are accepted. Values are validated per the rules below. Returns the full updated settings map. Admin-only.</p>
+<p><strong>Known keys:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Range</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>topology.stale_retention_hours</code></td>
+<td>integer</td>
+<td>1--8760</td>
+<td>168</td>
+<td>Hours before unreachable devices are removed</td>
+</tr>
+<tr>
+<td><code>retention.events_days</code></td>
+<td>integer</td>
+<td>1--365</td>
+<td>90 ¹</td>
+<td>Days to retain topology event history</td>
+</tr>
+<tr>
+<td><code>retention.snapshots_days</code></td>
+<td>integer</td>
+<td>1--365</td>
+<td>90 ¹</td>
+<td>Days to retain time-travel snapshots</td>
+</tr>
+<tr>
+<td><code>retention.ssh_sessions_days</code></td>
+<td>integer</td>
+<td>1--365</td>
+<td>90</td>
+<td>Days to retain SSH/telnet session recordings</td>
+</tr>
+<tr>
+<td><code>retention.bgp_history_days</code></td>
+<td>integer</td>
+<td>1--365</td>
+<td>90</td>
+<td>Days to retain closed BGP best-path / peer-session history (open intervals are always kept)</td>
+</tr>
+<tr>
+<td><code>retention.bgp_peer_stats_days</code></td>
+<td>integer</td>
+<td>1--365</td>
+<td>30</td>
+<td>Days to retain the statistics BMP sessions report per peer</td>
+</tr>
+<tr>
+<td><code>retention.alerts_days</code></td>
+<td>integer</td>
+<td>1--365</td>
+<td>90</td>
+<td>Days to retain resolved alerts, from the moment they resolved. An alert that is still open stays</td>
+</tr>
+<tr>
+<td><code>retention.incidents_days</code></td>
+<td>integer</td>
+<td>1--365</td>
+<td>90</td>
+<td>Days to retain resolved incidents, from the moment they resolved. An incident that is still open stays</td>
+</tr>
+<tr>
+<td><code>retention.audit_log_days</code></td>
+<td>integer</td>
+<td>1--365</td>
+<td>90</td>
+<td>Days to retain the audit log</td>
+</tr>
+<tr>
+<td><code>retention.user_sessions_days</code></td>
+<td>integer</td>
+<td>1--365</td>
+<td>90</td>
+<td>Days to retain ended login sessions</td>
+</tr>
+<tr>
+<td><code>snmp.stats_retention_days</code></td>
+<td>integer</td>
+<td>1--365</td>
+<td>30</td>
+<td>Days to retain the utilization history of interfaces</td>
+</tr>
+<tr>
+<td><code>display.device_name_mode</code></td>
+<td>string</td>
+<td><code>hostname</code>, <code>dns</code>, <code>router_id</code>, <code>hostname_ip</code></td>
+<td>hostname</td>
+<td>How devices are labeled across the application (topology, events, incidents, diagnostics, reports)</td>
+</tr>
+<tr>
+<td><code>display.area_format</code></td>
+<td>string</td>
+<td><code>dotted_quad</code>, <code>decimal</code></td>
+<td>dotted_quad</td>
+<td>OSPF area ID display format. Visual only — stored values always use dotted quad notation</td>
+</tr>
+<tr>
+<td><code>display.area_cloud_auto_threshold</code></td>
+<td>integer</td>
+<td>2--100</td>
+<td>10</td>
+<td>Checked areas from which the map shows area clouds</td>
+</tr>
+<tr>
+<td><code>display.area_coloring_preference</code></td>
+<td>string</td>
+<td><code>ospf</code>, <code>isis</code></td>
+<td>ospf</td>
+<td>Whose areas color a router that runs both protocols</td>
+</tr>
+<tr>
+<td><code>ssh.allow_telnet_fallback</code></td>
+<td>boolean</td>
+<td><code>true</code>, <code>false</code></td>
+<td>false</td>
+<td>Allow cleartext telnet fallback when SSH connection fails in the terminal proxy</td>
+</tr>
+<tr>
+<td><code>ssh.session_recording</code></td>
+<td>boolean</td>
+<td><code>true</code>, <code>false</code></td>
+<td>false ¹</td>
+<td>Record SSH/telnet terminal device output (banner, prompts, session) to the encrypted session log. Overrides the <code>ssh_recording</code> config flag. Typed input is never recorded</td>
+</tr>
+<tr>
+<td><code>auth.external_url</code></td>
+<td>string</td>
+<td>absolute http(s) URL or empty</td>
+<td><em>(empty)</em></td>
+<td>Canonical base URL for SSO redirect-URI derivation — never taken from request headers. Required before SSO works</td>
+</tr>
+<tr>
+<td><code>auth.local_login</code></td>
+<td>string</td>
+<td><code>enabled</code>, <code>admins_only</code>, <code>disabled</code></td>
+<td>enabled</td>
+<td>Password-login policy; the restricted values gate non-admins at the API, <code>disabled</code> also hides the form (break-glass <code>/?local=1</code>)</td>
+</tr>
+<tr>
+<td><code>auth.link_by_email</code></td>
+<td>boolean</td>
+<td><code>true</code>, <code>false</code></td>
+<td>false</td>
+<td>Allow JIT linking of an SSO identity to an existing local account by email claim (account-takeover risk — leave off unless the IdP verifies email)</td>
+</tr>
+<tr>
+<td><code>auth.mfa.required_roles</code></td>
+<td>string</td>
+<td>comma-separated roles or empty</td>
+<td><em>(empty)</em></td>
+<td>Roles for which TOTP MFA is mandatory when they sign in with a password</td>
+</tr>
+<tr>
+<td><code>security.agent_writes_enabled</code></td>
+<td>boolean</td>
+<td><code>true</code>, <code>false</code></td>
+<td><em>(absent = false)</em></td>
+<td>The installation-wide switch for the writes and reads of manage API keys. Read on every such request, so switching it off stops every agent at once with <code>403 AGENT_WRITES_DISABLED</code>. Has effect only on a server that offers the manage grant (from Osprey 1.6.0)</td>
+</tr>
+<tr>
+<td><code>security.min_password_length</code></td>
+<td>integer</td>
+<td>4--72</td>
+<td>8</td>
+<td>Shortest password of a local account</td>
+</tr>
+<tr>
+<td><code>security.require_uppercase</code></td>
+<td>boolean</td>
+<td><code>true</code>, <code>false</code></td>
+<td>true</td>
+<td>A password needs an upper-case letter</td>
+</tr>
+<tr>
+<td><code>security.require_number</code></td>
+<td>boolean</td>
+<td><code>true</code>, <code>false</code></td>
+<td>true</td>
+<td>A password needs a digit</td>
+</tr>
+<tr>
+<td><code>security.require_special_char</code></td>
+<td>boolean</td>
+<td><code>true</code>, <code>false</code></td>
+<td>true</td>
+<td>A password needs a special character</td>
+</tr>
+<tr>
+<td><code>security.max_login_attempts</code></td>
+<td>integer</td>
+<td>0--100</td>
+<td>5</td>
+<td>Failed sign-ins before an account is locked; 0 never locks</td>
+</tr>
+<tr>
+<td><code>security.lockout_duration_minutes</code></td>
+<td>integer</td>
+<td>1--1440</td>
+<td>15</td>
+<td>How long an account stays locked</td>
+</tr>
+<tr>
+<td><code>security.disable_ssh_proxy</code></td>
+<td>boolean</td>
+<td><code>true</code>, <code>false</code></td>
+<td>false</td>
+<td>Switch the SSH/telnet terminal off for everybody</td>
+</tr>
+<tr>
+<td><code>routing.ad.ospfv2</code>, <code>routing.ad.ospfv3</code></td>
+<td>integer</td>
+<td>1--255</td>
+<td>110</td>
+<td>Administrative distance that paths and route tables are computed with</td>
+</tr>
+<tr>
+<td><code>routing.ad.isis</code></td>
+<td>integer</td>
+<td>1--255</td>
+<td>115</td>
+<td>The same for IS-IS</td>
+</tr>
+<tr>
+<td><code>routing.ad.ebgp</code></td>
+<td>integer</td>
+<td>1--255</td>
+<td>20</td>
+<td>The same for eBGP</td>
+</tr>
+<tr>
+<td><code>routing.ad.ibgp</code></td>
+<td>integer</td>
+<td>1--255</td>
+<td>200</td>
+<td>The same for iBGP</td>
+</tr>
+<tr>
+<td><code>routing.ad.eigrp</code></td>
+<td>integer</td>
+<td>1--255</td>
+<td>90</td>
+<td>The same for internal EIGRP routes</td>
+</tr>
+<tr>
+<td><code>routing.ad.eigrp_external</code></td>
+<td>integer</td>
+<td>1--255</td>
+<td>170</td>
+<td>The same for external EIGRP routes</td>
+</tr>
+</tbody></table>
+<p>¹ Until it is set here, the configuration file of the server decides: <code>event_retention_days</code> for events and snapshots, and <code>ssh_recording</code>.</p>
+<p><strong>Request body:</strong></p>
+<pre><code class="language-json">{
+  &quot;settings&quot;: {
+    &quot;topology.stale_retention_hours&quot;: &quot;24&quot;,
+    &quot;retention.events_days&quot;: &quot;60&quot;,
+    &quot;snmp.stats_retention_days&quot;: &quot;14&quot;
+  }
+}
+</code></pre>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;topology.stale_retention_hours&quot;: &quot;24&quot;,
+  &quot;retention.events_days&quot;: &quot;60&quot;,
+  &quot;retention.snapshots_days&quot;: &quot;30&quot;,
+  &quot;retention.ssh_sessions_days&quot;: &quot;90&quot;,
+  &quot;snmp.stats_retention_days&quot;: &quot;14&quot;,
+  &quot;security.min_password_length&quot;: &quot;8&quot;,
+  &quot;routing.ad.ospfv2&quot;: &quot;110&quot;,
+  &quot;display.device_name_mode&quot;: &quot;hostname&quot;,
+  &quot;ssh.allow_telnet_fallback&quot;: &quot;false&quot;
+}
+</code></pre>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- Unknown key or invalid value</li>
+<li><code>401 Unauthorized</code> -- Missing or invalid access token</li>
+<li><code>403 Forbidden</code> -- Non-admin user</li>
+</ul>
+<hr>
+</main></html>

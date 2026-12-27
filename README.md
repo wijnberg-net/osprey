@@ -155,10 +155,10 @@ curl -H "X-API-Key: $OSPREY_API_KEY" \
 | For | Read |
 |---|---|
 | A first integration | [API & Integrations](https://github.com/wijnberg-net/osprey/wiki/API-and-Integrations) |
-| An agent, reading | [`agent-catalog.json`](https://www.wijnberg.net/api/v1.6.0/agent-catalog.json): the 88 operations in short form |
-| An agent that manages discovery | [Agent guide](https://www.wijnberg.net/api/v1.6.0/agent-guide.html) and [`openapi-manage.json`](https://www.wijnberg.net/api/v1.6.0/openapi-manage.json) |
-| Generating a client | [`openapi.json`](https://www.wijnberg.net/api/v1.6.0/openapi.json): 69 reads and 19 analyses |
-| Everything | [API reference for 1.6.0](https://www.wijnberg.net/api/v1.6.0/) · [older editions](https://www.wijnberg.net/api/) |
+| An agent, reading | [`agent-catalog.json`](https://www.wijnberg.net/api/v1.6.1/agent-catalog.json): the 88 operations in short form |
+| An agent that manages discovery | [Agent guide](https://www.wijnberg.net/api/v1.6.1/agent-guide.html) and [`openapi-manage.json`](https://www.wijnberg.net/api/v1.6.1/openapi-manage.json) |
+| Generating a client | [`openapi.json`](https://www.wijnberg.net/api/v1.6.1/openapi.json): 69 reads and 19 analyses |
+| Everything | [API reference for 1.6.1](https://www.wijnberg.net/api/v1.6.1/) · [older editions](https://www.wijnberg.net/api/) |
 
 Your own installation serves the same reference at `/api-reference/`.
 

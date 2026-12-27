@@ -1,0 +1,136 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maintenance Windows — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="maintenance-windows">Maintenance Windows</h3><p>Scheduled maintenance windows. During a window no alert fires for entities within the window&#39;s hierarchical scope; the events themselves are recorded all the same. A failure with a recovery event (the kinds the <a href="api-alert-rules-write.html#alert-rules-write">cooldown</a> defers) that is still open when the window ends, or when it is shortened or deleted, fires then, within about a minute; from 1.6.0, before it was dropped. The <code>detail</code> of an alert that was held back, by a window or a cooldown, has <code>failed_at</code>, the time of the failure itself; <code>fired_at</code> is later. A link that is no longer known when the window ends, or a BGP session that was removed, gives none. A change, and a failure whose end Osprey does not observe, gives no alert afterwards. Every role lists the windows; the other operations are for an engineer or admin. A window counts once, from <code>start_time</code> to <code>end_time</code>: <code>recurring</code> <code>true</code> and a <code>recurrence</code> are refused with <code>400</code> (from 1.6.0; before, they were stored and did nothing). A window stored with them shows them and still counts once.</p>
+<h4 id="create-maintenance-window">Create Maintenance Window</h4><pre><code>POST /api/v1/maintenance-windows
+</code></pre>
+<p>Creates a new maintenance window.</p>
+<p><strong>Request body:</strong></p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;Router Upgrade - Building A&quot;,
+  &quot;description&quot;: &quot;Firmware upgrade for core routers&quot;,
+  &quot;scope_type&quot;: &quot;area&quot;,
+  &quot;scope_id&quot;: &quot;uuid&quot;,
+  &quot;start_time&quot;: &quot;2026-02-25T02:00:00Z&quot;,
+  &quot;end_time&quot;: &quot;2026-02-25T06:00:00Z&quot;,
+  &quot;recurring&quot;: false,
+  &quot;recurrence&quot;: null
+}
+</code></pre>
+<p><strong>scope_type values</strong>: <code>global</code> (the default), <code>network</code>, <code>routing_domain</code>, <code>protocol_instance</code>, <code>area</code>, <code>device</code>. <code>scope_id</code> is the UUID of an existing object of that kind, and is left out for <code>global</code>: a window that named nothing covered nothing, and before 1.6.0 it was accepted.</p>
+<p>For a key with the <a href="api-read-only-api-keys.html#manage-grant">manage grant</a> <code>scope_type</code> and <code>scope_id</code> are required and must name an object of its networks, a <code>global</code> window is refused, and the window lasts at most 24 hours, ends after now and starts at most 30 days ahead. The <a href="api-read-only-api-keys.html#safe-writes-of-a-manage-key">safe-write rules</a> apply.</p>
+<p><strong>Response:</strong> <code>201 Created</code></p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;uuid&quot;,
+  &quot;name&quot;: &quot;Router Upgrade - Building A&quot;,
+  &quot;description&quot;: &quot;Firmware upgrade for core routers&quot;,
+  &quot;scope_type&quot;: &quot;area&quot;,
+  &quot;scope_id&quot;: &quot;uuid&quot;,
+  &quot;start_time&quot;: &quot;2026-02-25T02:00:00Z&quot;,
+  &quot;end_time&quot;: &quot;2026-02-25T06:00:00Z&quot;,
+  &quot;recurring&quot;: false,
+  &quot;recurrence&quot;: null,
+  &quot;created_by&quot;: &quot;uuid&quot;,
+  &quot;created_at&quot;: &quot;2026-02-24T10:00:00Z&quot;,
+  &quot;updated_at&quot;: &quot;2026-02-24T10:00:00Z&quot;,
+  &quot;config_revision&quot;: 1
+}
+</code></pre>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- <code>VALIDATION_ERROR</code> on the field: a missing name, a time that is not RFC 3339, end_time not after start_time, an unknown scope_type, a scope_id that names no such object, or a bound of a manage key</li>
+<li><code>401 Unauthorized</code> -- Missing or invalid access token</li>
+<li><code>403 Forbidden</code> -- The operator role, or a read-only key without the manage grant</li>
+<li><code>404 Not Found</code> -- For a manage key: the scope is not of its networks alone</li>
+</ul>
+<hr>
+<h4 id="list-maintenance-windows">List Maintenance Windows</h4><pre><code>GET /api/v1/maintenance-windows
+</code></pre>
+<p>List all maintenance windows, the latest start first: past, present and future alike. All-role read. Installations advertising <code>api_keys.read_only_network_state</code> allow restricted read-only keys and apply <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">strict scope</a>; older installations answer <code>403</code> to a restricted key. An operator and a read-only key get an empty <code>created_by</code>. Before 1.6.0 the list was for an engineer or admin.</p>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;uuid&quot;,
+    &quot;name&quot;: &quot;Router Upgrade - Building A&quot;,
+    &quot;description&quot;: &quot;Firmware upgrade for core routers&quot;,
+    &quot;scope_type&quot;: &quot;area&quot;,
+    &quot;scope_id&quot;: &quot;uuid&quot;,
+    &quot;start_time&quot;: &quot;2026-02-25T02:00:00Z&quot;,
+    &quot;end_time&quot;: &quot;2026-02-25T06:00:00Z&quot;,
+    &quot;recurring&quot;: false,
+    &quot;recurrence&quot;: null,
+    &quot;created_by&quot;: &quot;uuid&quot;,
+    &quot;created_at&quot;: &quot;2026-02-24T10:00:00Z&quot;,
+    &quot;updated_at&quot;: &quot;2026-02-24T10:00:00Z&quot;,
+    &quot;config_revision&quot;: 1
+  }
+]
+</code></pre>
+<p><code>config_revision</code> (from 1.6.0) is raised by every change of the window; a safe update or delete names the revision it read.</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- A scope selector: the list covers every network</li>
+<li><code>401 Unauthorized</code> -- Missing or invalid access token</li>
+</ul>
+<hr>
+<h4 id="get-maintenance-window">Get Maintenance Window</h4><pre><code>GET /api/v1/maintenance-windows/{windowID}
+</code></pre>
+<p>Get a single maintenance window by ID.</p>
+<p><strong>Response:</strong> <code>200 OK</code> (single maintenance window object)</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>401 Unauthorized</code> -- Missing or invalid access token</li>
+<li><code>403 Forbidden</code> -- The operator role</li>
+<li><code>404 Not Found</code> -- Window does not exist</li>
+</ul>
+<hr>
+<h4 id="update-maintenance-window">Update Maintenance Window</h4><pre><code>PUT /api/v1/maintenance-windows/{windowID}
+</code></pre>
+<p>Update a maintenance window: a field not sent keeps its value. <code>scope_type</code> <code>global</code> drops the <code>scope_id</code>. Two people who edit one window overwrite each other here; the <code>PATCH</code> below refuses the second.</p>
+<p><strong>Request body:</strong></p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;Router Upgrade - Building A (extended)&quot;,
+  &quot;description&quot;: &quot;Firmware upgrade for core routers - extended window&quot;,
+  &quot;scope_type&quot;: &quot;area&quot;,
+  &quot;scope_id&quot;: &quot;uuid&quot;,
+  &quot;start_time&quot;: &quot;2026-02-25T02:00:00Z&quot;,
+  &quot;end_time&quot;: &quot;2026-02-25T08:00:00Z&quot;,
+  &quot;recurring&quot;: false,
+  &quot;recurrence&quot;: null
+}
+</code></pre>
+<p><strong>Response:</strong> <code>200 OK</code> (updated maintenance window object)</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- <code>VALIDATION_ERROR</code> on the field, as for the create</li>
+<li><code>401 Unauthorized</code> -- Missing or invalid access token</li>
+<li><code>403 Forbidden</code> -- The operator role</li>
+<li><code>404 Not Found</code> -- Window does not exist</li>
+</ul>
+<hr>
+<h4 id="correct-a-maintenance-window">Correct a Maintenance Window</h4><pre><code>PATCH /api/v1/maintenance-windows/{windowID}
+</code></pre>
+<p>The safe form of the update, from 1.6.0: it writes only when the window still has the revision the caller read. Fields: <code>name</code>, <code>description</code>, <code>start_time</code>, <code>end_time</code> and <code>config_revision</code>; a field not sent keeps its value and any other field is <code>400</code>. The scope cannot be changed: a window over something else is another window. <code>config_revision</code> is required for a key with the <a href="api-read-only-api-keys.html#manage-grant">manage grant</a>, whose bounds are those of the create; it may shorten a longer window of a person, not extend it.</p>
+<pre><code class="language-json">{&quot;end_time&quot;: &quot;2026-02-25T05:00:00Z&quot;, &quot;config_revision&quot;: 1}
+</code></pre>
+<p><strong>Response:</strong> <code>200 OK</code> (updated maintenance window object, with the new <code>config_revision</code>)</p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>400 Bad Request</code> -- <code>VALIDATION_ERROR</code> on the field</li>
+<li><code>401 Unauthorized</code> -- Missing or invalid access token</li>
+<li><code>403 Forbidden</code> -- The operator role, or a read-only key without the manage grant</li>
+<li><code>404 Not Found</code> -- Window does not exist, or is not of the key&#39;s networks alone</li>
+<li><code>409 Conflict</code> -- <code>REVISION_CONFLICT</code>, with <code>current_revision</code> and <code>last_writer</code></li>
+</ul>
+<hr>
+<h4 id="delete-maintenance-window">Delete Maintenance Window</h4><pre><code>DELETE /api/v1/maintenance-windows/{windowID}
+</code></pre>
+<p>Delete a maintenance window.</p>
+<p><strong>Query parameters:</strong> <code>config_revision</code> -- the revision read; required for a key with the <a href="api-read-only-api-keys.html#manage-grant">manage grant</a>, which then deletes only that revision.</p>
+<p><strong>Response:</strong> <code>204 No Content</code></p>
+<p><strong>Error responses:</strong></p>
+<ul>
+<li><code>401 Unauthorized</code> -- Missing or invalid access token</li>
+<li><code>403 Forbidden</code> -- The operator role, or a read-only key without the manage grant</li>
+<li><code>404 Not Found</code> -- Window does not exist (before 1.6.0 this answered <code>204</code>), or is not of the key&#39;s networks alone</li>
+<li><code>409 Conflict</code> -- <code>REVISION_CONFLICT</code>: the window changed since that revision</li>
+</ul>
+<hr>
+</main></html>

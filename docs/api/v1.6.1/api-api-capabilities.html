@@ -1,0 +1,206 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>API Capabilities — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h2 id="api-capabilities">API Capabilities</h2><pre><code class="language-text">GET /api/v1/capabilities
+</code></pre>
+<p>Available from 1.4.4. Requires authentication; operator,
+engineer and admin sessions and read-only API keys can read it. No request
+parameters are needed. <code>/version</code> remains the public answer: the product
+version and, from 1.6.0, where the reference is.</p>
+<p><strong>Response:</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;api_version&quot;: &quot;v1&quot;,
+  &quot;features&quot;: [
+    &quot;api_keys.read_only&quot;,
+    &quot;observations.multi_area_scope&quot;,
+    &quot;events.history_cursor&quot;,
+    &quot;observations.list_etag&quot;,
+    &quot;api_keys.read_only_incidents&quot;,
+    &quot;simulation.request_accounting&quot;,
+    &quot;observations.strict_scope&quot;,
+    &quot;api_keys.read_only_bgp_neighbors&quot;,
+    &quot;api_keys.read_only_search_snapshots&quot;,
+    &quot;api_keys.read_only_services_routes&quot;,
+    &quot;api_keys.read_only_network_state&quot;,
+    &quot;api_keys.read_only_bgp_history&quot;,
+    &quot;api_keys.read_only_traffic_report&quot;,
+    &quot;api_keys.read_only_bgp_security&quot;,
+    &quot;api_keys.read_only_srlgs&quot;,
+    &quot;api_keys.read_only_route_deviations&quot;,
+    &quot;api_keys.read_only_stability&quot;,
+    &quot;api_keys.network_bound_alerts&quot;,
+    &quot;api_keys.network_bound_reads&quot;,
+    &quot;analysis.strict_scope&quot;,
+    &quot;analysis.dependency_refusal&quot;,
+    &quot;analysis.temporal_basis&quot;,
+    &quot;analysis.advisory_codes&quot;,
+    &quot;observations.coverage&quot;,
+    &quot;observations.topology_at_time&quot;,
+    &quot;observations.area_watch&quot;,
+    &quot;api.unknown_object&quot;,
+    &quot;api.parameter_refusal&quot;
+  ],
+  &quot;openapi_url&quot;: &quot;/api-reference/openapi.json&quot;
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Field or feature</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>api_version</code></td>
+<td>API namespace supported by this endpoint, not the product release or reference edition</td>
+</tr>
+<tr>
+<td><code>api_keys.read_only</code></td>
+<td>Server-side read-only API-key restriction is implemented; this does not say that the current key is restricted</td>
+</tr>
+<tr>
+<td><code>observations.multi_area_scope</code></td>
+<td>Device/link lists accept <code>area_ids</code>, <code>area_id</code>, <code>pi_id</code>, <code>rd_id</code> and <code>network_id</code> with their documented precedence</td>
+</tr>
+<tr>
+<td><code>events.history_cursor</code></td>
+<td>Event history supports explicit <code>pagination=cursor</code>; this is historical traversal, not lossless event delivery</td>
+</tr>
+<tr>
+<td><code>api_keys.network_binding</code></td>
+<td>Key creation accepts <code>network_ids</code>: a read-only key bound to those networks observes them only. See <a href="api-api-keys.html#network-bound-api-keys">Network-bound API keys</a></td>
+</tr>
+<tr>
+<td><code>analysis.batch</code></td>
+<td><code>POST /simulation/path-batch</code> (up to 50 paths) and <code>POST /simulation/evaluate-batch</code> (up to 10 scenarios) answer many questions on one basis, each item as its single request. See <a href="api-simulation-engineering-mode.html#batch-analysis">Batch Analysis</a></td>
+</tr>
+<tr>
+<td><code>events.feed</code></td>
+<td><code>GET /events/feed</code> delivers every recorded event at least once, without loss, in transaction order; restricted keys can read it. See <a href="api-topology-events-read.html#follow-events-resumable-feed">Follow Events</a></td>
+</tr>
+<tr>
+<td><code>observations.list_etag</code></td>
+<td>Device/link lists support optional <code>If-None-Match</code> validation and bodyless 304 responses</td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_incidents</code></td>
+<td>Restricted keys can read incident lists/details; actions remain denied</td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_bgp_neighbors</code></td>
+<td>Restricted keys can read <code>/bgp/peers</code>, <code>/bgp/routes</code>, <code>/bgp/summary</code> and <code>/devices/{deviceID}/neighbors</code>, keys issued earlier included. These four refuse, for every caller, the inputs that would answer more than was asked. See <a href="api-read-only-api-keys.html#read-only-api-keys">Read-only API Keys</a> and <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">Strict scope on observation reads</a></td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_search_snapshots</code></td>
+<td>Restricted keys can read <code>/search</code>, <code>/topology/snapshots/timeline</code> and <code>/topology/snapshots/stale-areas</code>, keys issued earlier included. These three refuse, for every caller, the inputs that would answer more or for another period than was asked. See <a href="api-read-only-api-keys.html#read-only-api-keys">Read-only API Keys</a> and <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">Strict scope on observation reads</a></td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_services_routes</code></td>
+<td>Restricted keys can read the service inventory (MPLS-TE tunnels, L3VPN VRFs and L3VPNs, pseudowires, VPWS wires, VPLS instances, EVPN instances and Ethernet segments) and the five route lists (inter-area, external and their summaries, ASBR entries), keys issued earlier included. These seventeen refuse, for every caller, the inputs that would answer more than, or something other than, was asked. See <a href="api-read-only-api-keys.html#read-only-api-keys">Read-only API Keys</a> and <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">Strict scope on observation reads</a></td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_network_state</code></td>
+<td>Restricted keys can read which devices answer SNMP, the CDP and LLDP neighbors, the traffic of links, devices and interfaces, the EIGRP adjacencies, the attached prefixes, the interfaces, the OSPF and IS-IS link-state databases and the maintenance windows, keys issued earlier included. These thirteen refuse, for every caller, the inputs that would answer more than, or something other than, was asked. See <a href="api-read-only-api-keys.html#read-only-api-keys">Read-only API Keys</a> and <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">Strict scope on observation reads</a></td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_bgp_history</code></td>
+<td>Restricted keys can read every path a router received for one BGP prefix, now and over time, and how the best path to it changed, keys issued earlier included. These three refuse, for every caller, the inputs that would answer something other than was asked. See <a href="api-read-only-api-keys.html#read-only-api-keys">Read-only API Keys</a> and <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">Strict scope on observation reads</a></td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_traffic_report</code></td>
+<td><code>GET /reports/traffic</code> exists, and restricted keys can read it, keys issued earlier included: the traffic of every port of a scope over a period. See <a href="api-reports.html#get-traffic-report">Get Traffic Report</a></td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_bgp_security</code></td>
+<td>Restricted keys can read <code>GET /reports/bgp-security</code>, keys issued earlier included: prefixes that come from more than one AS, parts of a prefix that come from another AS, and routes that already passed the AS itself. See <a href="api-get-apiv1reportsbgp-security.html#get-apiv1reportsbgp-security">BGP security report</a></td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_srlgs</code></td>
+<td>Restricted keys can read <code>GET /srlgs</code> and <code>GET /srlgs/{id}</code>, keys issued earlier included: the shared-risk groups people entered for a network and the links in each. Every role can read them from then on. See <a href="api-srlg-groups-shared-risk-link-groups.html#srlg-groups-shared-risk-link-groups">SRLG groups</a></td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_route_deviations</code></td>
+<td><code>GET /networks/{networkID}/route-deviations</code> and <code>GET /devices/{deviceID}/route-deviations</code> exist, and restricted keys can read them, keys issued earlier included: which routers have other routes installed than Osprey computes for them. See <a href="api-hierarchy-read.html#routers-that-do-not-follow-the-computation">Routers that do not follow the computation</a></td>
+</tr>
+<tr>
+<td><code>api_keys.read_only_stability</code></td>
+<td>Restricted keys can read <code>/reports/stability</code>, <code>/bgp/history/churn-shapes</code>, <code>/bgp/history/blind-spots</code>, <code>/bgp/peers/stat-history</code> and <code>/bgp/roa/summary</code>, keys issued earlier included: how steady links, routers and BGP sessions were, when a session was not heard, what routers count of their sessions, and what the imported route origins say of the received routes. These five refuse, for every caller, the inputs they would ignore</td>
+</tr>
+<tr>
+<td><code>api_keys.network_bound_alerts</code></td>
+<td>A key bound to networks can read <code>GET /alerts</code> and <code>GET /alerts/{alertID}</code>: the alerts of its own networks, by the network of the area or, for an alert without an area, of the router. The count counts the same alerts, and one that belongs to neither is not listed. Without this feature both answer <code>403 NETWORK_BINDING_UNSUPPORTED</code>. A key without a binding is not affected</td>
+</tr>
+<tr>
+<td><code>api_keys.network_bound_reads</code></td>
+<td>Every observation read answers a key bound to networks. Added in 1.6.0: <code>/incidents</code>, <code>/incidents/{incidentID}</code>, <code>/search</code>, <code>/bgp/peers</code>, <code>/bgp/routes</code> and <code>/devices/{deviceID}/neighbors</code>, which refused such a key before</td>
+</tr>
+<tr>
+<td><code>analysis.strict_scope</code></td>
+<td>The thirteen analysis reads (path, both RIB reads, SPF tree, local repair, topology diff, the six diagnostics and the dependency report) refuse, for every caller, a query string that cannot be parsed, a repeated selector or parameter, a selector the read does not apply and a scope value that is no UUID; the dependency report refuses a request without a scope. It says nothing about which credentials reach these reads. See <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">Strict scope on observation reads</a></td>
+</tr>
+<tr>
+<td><code>analysis.dependency_refusal</code></td>
+<td>The <a href="api-get-apiv1reportsdependencies.html#get-apiv1reportsdependencies">dependency report</a> and the <a href="api-post-apiv1reportsdependency-impact.html#post-apiv1reportsdependency-impact">dependency impact</a> are answered only over a scope and a scenario that name something. A topology scope without a device, a device, link or SRLG that the scope does not hold and a peer AS without a BGP session are refused with <code>404</code> or <code>422</code>. An installation without this feature answers such a request with an empty report or with an impact without isolated devices, so an empty answer there is no statement about the network</td>
+</tr>
+<tr>
+<td><code>observations.coverage</code></td>
+<td>Read <a href="api-observation-coverage.html#observation-coverage">source coverage</a> for one area or one autonomous system, including with a restricted read-only key.</td>
+</tr>
+<tr>
+<td><code>api.unknown_object</code></td>
+<td>A read that names an object the server does not have answers <code>404</code> with the parameter in <code>field</code>, for every caller, instead of an empty <code>200</code>. An installation without this feature answers most of these requests with an empty or zero result, so an empty answer there can mean a wrong identifier. See <a href="api-unknown-objects.html#unknown-objects">Unknown objects</a></td>
+</tr>
+<tr>
+<td><code>api.parameter_refusal</code></td>
+<td>A read that is asked for a time or period it does not take, or with a value outside a closed set, answers <code>400</code> with the parameter in <code>field</code>, for every caller. An installation without this feature answers the network of now, an empty list or the default order, so send only what the specification of the read lists. See <a href="api-parameters-that-would-change-nothing.html#parameters-that-would-change-nothing">Parameters that would change nothing</a></td>
+</tr>
+<tr>
+<td><code>analysis.advisory_codes</code></td>
+<td>Analysis warnings, caveats, model notes and notices have stable codes. Read <code>advisories[]</code> on the same object, in order. Each entry names the original <code>field</code>, its <code>code</code> and the corresponding <code>detail</code>. Explanation steps use <code>code</code> directly and SRv6 binding and MSD checks use <code>reason_code</code>. Display the original text for unfamiliar codes.</td>
+</tr>
+<tr>
+<td><code>analysis.temporal_basis</code></td>
+<td>The eight analysis operations that take a time (path, both RIB reads, SPF tree, topology diff, simulation evaluate, simulation path and failure assessment) state in <code>history_scope</code> which recorded state the answer used: live the mode and the server&#39;s time, at a time the snapshot of every area in scope and how each class of evidence was read. On an installation without it only the RIB reads carry <code>history_scope</code>, at a time alone and without <code>answered_at</code>, <code>basis</code> and <code>evidence</code>, so two answers offer nothing to compare. See <a href="api-topology-read.html#analysis-temporal-basis">The state an answer used</a></td>
+</tr>
+<tr>
+<td><code>api_keys.analysis_grant</code></td>
+<td>Listed only by an installation that lets a read-only key hold the <a href="api-read-only-api-keys.html#analysis-grant">analysis grant</a>: key creation accepts <code>analysis: true</code>, the grant is enforced, and a key that holds it reaches the nineteen analysis operations listed there. Absent from the example above. It does not say that the current key holds the grant</td>
+</tr>
+<tr>
+<td><code>api_keys.manage_grant</code></td>
+<td>Listed only by an installation that lets a read-only key bound to networks hold the <a href="api-read-only-api-keys.html#manage-grant">manage grant</a> (from Osprey 1.6.0): key creation accepts <code>manage: true</code>, and a key that holds it reaches the writes and reads of Osprey&#39;s discovery configuration in its networks while an administrator has agent writes switched on. The capability says nothing about that switch or about the key. The operations are in <code>openapi-manage.json</code>.</td>
+</tr>
+<tr>
+<td><code>simulation.request_accounting</code></td>
+<td><code>POST /simulation/evaluate</code>, <code>/simulation/path</code> and <code>/simulation/failure-assessment</code> account for every requested mutation and refuse a scenario of which nothing could be applied, so the absence of a skip entry is meaningful. See <a href="api-simulation-engineering-mode.html#simulation-request-accounting">Simulation Request Accounting</a></td>
+</tr>
+<tr>
+<td><code>observations.strict_scope</code></td>
+<td>The fourteen observation reads of the first read-only allowlist answer <code>400</code> instead of a broader answer: for an unparseable query string, a scope selector the endpoint does not apply, a repeated selector or feed filter, and invalid <code>/events</code>, <code>/incidents</code> and <code>/alerts</code> filter values. Applies to every caller. See <a href="api-strict-scope-on-observation-reads.html#strict-scope-on-observation-reads">Strict scope on observation reads</a></td>
+</tr>
+<tr>
+<td><code>observations.topology_at_time</code></td>
+<td><code>GET /devices</code> and <code>GET /links</code> take a past time in <code>at</code> and state in <code>history_scope</code> which snapshots they used. An installation without it ignores <code>at</code> there and answers with the present. See <a href="api-topology-read.html#devices-and-links-at-a-past-time">Devices and links at a past time</a></td>
+</tr>
+<tr>
+<td><code>observations.area_watch</code></td>
+<td><code>GET /observations/coverage</code> with <code>area_id</code> takes <code>from</code> and gives <code>watched_since</code> and <code>not_watched</code>: when no recorder watched the area. <code>stale_recorded</code> is true at such a time in every answer that carries it. See <a href="api-observation-coverage.html#observation-coverage">Observation coverage</a></td>
+</tr>
+<tr>
+<td><code>openapi_url</code></td>
+<td>Path to the bundled OpenAPI; resolve it against the Osprey installation origin, not against <code>/api/v1/</code> or a documentation host</td>
+</tr>
+</tbody></table>
+<p>For example, a BGP peer assessment can report <code>sessions_not_read</code> for
+<code>notice</code>. Sessions beyond the 10,000-session read limit count towards
+<code>result_counts.results.not_examined</code> and make the result incomplete.
+A historical evaluation without a BGP AS in scope no longer suggests
+enabling BGP history. Advisory codes convey limitations independently of
+the outcome and the temporal basis. Their presence grants no access.</p>
+<p>Feature identifiers are extensible: ignore unfamiliar identifiers. The response
+reports software support only. It does not report configured protocols, network
+observations, tenant state, or permissions granted to the requesting account.
+Normal authorization still applies to each subsequent request.</p>
+<p>Responses use <code>Cache-Control: private, no-store</code>. Missing or invalid credentials
+return <code>401</code>. Existing account restrictions still apply. Older installations,
+including release 1.4.3, may return <code>404</code>; treat capabilities as unknown and use
+the matching release reference. A missing feature response says nothing about
+network health or recording coverage.</p>
+</main></html>
