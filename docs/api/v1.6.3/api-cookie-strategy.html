@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cookie Strategy — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="cookie-strategy">Cookie Strategy</h3><table>
+<thead>
+<tr>
+<th>Cookie</th>
+<th>HttpOnly</th>
+<th>Secure</th>
+<th>SameSite</th>
+<th>Path</th>
+<th>Max-Age</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>osprey_access</code></td>
+<td>Yes</td>
+<td>configurable</td>
+<td>Strict</td>
+<td><code>/api/</code></td>
+<td>900 (15m)</td>
+</tr>
+<tr>
+<td><code>osprey_refresh</code></td>
+<td>Yes</td>
+<td>configurable</td>
+<td>Strict</td>
+<td><code>/api/v1/auth/</code></td>
+<td>604800 (7d)</td>
+</tr>
+</tbody></table>
+<p>The <code>osprey_access</code> cookie contains a JWT with user claims (user_id, username, role, expiry). The <code>osprey_refresh</code> cookie is used to obtain new access tokens.</p>
+<p><strong>The cookie counts for pages of Osprey only.</strong> <code>SameSite=Strict</code> keeps a cookie from another site, but another host of the same domain, or another port of the same host, is the same site to a browser. So a change (<code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>) and a WebSocket with the session cookie are refused with <code>403 ORIGIN_NOT_ALLOWED</code> when a page of another origin asks for them. So are signing in, <code>POST /auth/refresh</code> and the two exports under <code>/admin/backup</code>. The API compares the <code>Origin</code> of the page with the address in the browser, as <code>Sec-Fetch-Site</code>, <code>X-Forwarded-Host</code> or <code>Host</code> gives it. An origin in <code>api.cors_origins</code> is let in. A request with an API key, and one of a program that sends no <code>Origin</code>, are not judged.</p>
+</main></html>

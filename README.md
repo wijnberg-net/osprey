@@ -42,6 +42,9 @@ shown alongside the result.
   BGP and L2 information on one canvas, and trace a path to a device, address
   or prefix. Search the BGP paths received from all your BMP sources in one
   view instead of checking each router separately.
+- **Keep VRFs and customers apart.** The same addresses, prefixes and router IDs
+  can be used in several VRFs. Routers, BGP sessions, routes, paths, alerts and
+  simulations are of one VRF and name it.
 - **Use router-exported topology.** Where direct IGP collection is unavailable,
   BGP-LS provides exported topology through BMP or a direct BGP session.
   Device and link details show how each was learned: from a link-state
@@ -155,10 +158,10 @@ curl -H "X-API-Key: $OSPREY_API_KEY" \
 | For | Read |
 |---|---|
 | A first integration | [API & Integrations](https://github.com/wijnberg-net/osprey/wiki/API-and-Integrations) |
-| An agent, reading | [`agent-catalog.json`](https://www.wijnberg.net/api/v1.6.1/agent-catalog.json): the 88 operations in short form |
-| An agent that manages discovery | [Agent guide](https://www.wijnberg.net/api/v1.6.1/agent-guide.html) and [`openapi-manage.json`](https://www.wijnberg.net/api/v1.6.1/openapi-manage.json) |
-| Generating a client | [`openapi.json`](https://www.wijnberg.net/api/v1.6.1/openapi.json): 69 reads and 19 analyses |
-| Everything | [API reference for 1.6.1](https://www.wijnberg.net/api/v1.6.1/) · [older editions](https://www.wijnberg.net/api/) |
+| An agent, reading | [`agent-catalog.json`](https://www.wijnberg.net/api/v1.6.3/agent-catalog.json): the 88 operations in short form |
+| An agent that manages discovery | [Agent guide](https://www.wijnberg.net/api/v1.6.3/agent-guide.html) and [`openapi-manage.json`](https://www.wijnberg.net/api/v1.6.3/openapi-manage.json) |
+| Generating a client | [`openapi.json`](https://www.wijnberg.net/api/v1.6.3/openapi.json): 69 reads and 19 analyses |
+| Everything | [API reference for 1.6.3](https://www.wijnberg.net/api/v1.6.3/) · [older editions](https://www.wijnberg.net/api/) |
 
 Your own installation serves the same reference at `/api-reference/`.
 
@@ -184,6 +187,30 @@ exporters send, and not every device exposes every table or address family.
 IS-IS IPv6 path analysis requires a shared topology; separate MT-IS-IS
 topologies are not supported.
 
+### Tested platforms
+
+What Osprey reads from each platform, tried in our lab, mostly with virtual
+images. Another model, version or configuration can give more or less.
+
+| Platform | Protocol tables over SNMP | GRE recorder | BMP | BGP-LS |
+|---|---|---|---|---|
+| **Cisco IOS / IOS-XE** | OSPFv2, OSPFv3, IS-IS, EIGRP | OSPFv2, OSPFv3, IS-IS | yes | IOS-XE |
+| **Cisco IOS-XR** | OSPFv2, OSPFv3, IS-IS | — | yes, with Loc-RIB | yes |
+| **Cisco NX-OS** | OSPFv2, OSPFv3, EIGRP | OSPFv2, OSPFv3, IS-IS | yes | yes, from IS-IS |
+| **Juniper Junos** | OSPFv2, OSPFv3, IS-IS | OSPFv2, OSPFv3, IS-IS | yes | yes |
+| **Arista EOS** | OSPFv2, OSPFv3 | OSPFv2, OSPFv3, IS-IS | yes | yes |
+| **Huawei VRP** | OSPFv3 | OSPFv2, OSPFv3, IS-IS | yes | yes |
+| **MikroTik RouterOS** | — | OSPFv2, OSPFv3, IS-IS | — | — |
+| **FRR** | OSPFv2, OSPFv3 | OSPFv2, OSPFv3, IS-IS | yes, with Loc-RIB | yes |
+| **IP Infusion OcNOS** | OSPFv2, OSPFv3, IS-IS | — | — | yes |
+| **OPNsense** (FRR plugin) | OSPFv2, OSPFv3 | OSPFv2, OSPFv3 | — | — |
+| **Palo Alto PAN-OS** | — | OSPFv2, OSPFv3 | — | — |
+| **BIRD** | — | OSPFv2, OSPFv3 | yes | — |
+
+Nokia SR Linux, Aruba AOS-CX and FreeBSD are recognised with their version. A
+router that gives little by itself is still on the map when another router of its
+area is read.
+
 ---
 
 ## Features
@@ -196,6 +223,8 @@ topologies are not supported.
 - Desktop-style panel manager: compare devices and links side-by-side without losing context
 - Multi-protocol link merge: OSPFv2, OSPFv3, IS-IS, and EIGRP on the same wire shown as one edge with per-protocol detail
 - L2 overlay: LLDP/CDP switch adjacencies rendered alongside IGP topology
+- VRFs kept apart: two customers with the same router ID are two routers, each with
+  the name of its VRF
 - Device and link details show whether information came from a link-state database, SNMP, or a router export
 - Export to Visio (.vsdx), PNG and SVG, with support for curved links, labels and area boundaries; import vendor stencil packs for device icons
 - Multiple visual themes, including dark, high contrast, and Gruvbox
@@ -242,7 +271,8 @@ topologies are not supported.
 - Search received routes across all BMP sources, including candidate paths,
   ADD-PATH and best-path selection. Per source, record the router's own selection
   (Loc-RIB) or its received routes before or after import policy; when Osprey
-  infers the selection, it says so.
+  infers the selection, it says so. Each VRF of a router can have a BMP target of
+  its own.
 - Explore the AS Flow graph, replay changes and compare two points in time.
   Per-AS details include route share, churn, primary and backup dependencies,
   exit routers and session health.
@@ -309,7 +339,7 @@ advertised, not as installed forwarding state.
 - Topology Diff: compare two points in time with an added/removed/changed summary
 - Incident-correlation engine: related events grouped with inferred root causes
 - LSDB browser with LSA headers, age indicators, and Options-flag decoding
-- Diagnostic reports: timer consistency, MTU mismatch, congestion trends, routing stability, single points of failure
+- Diagnostic reports: timer consistency, MTU mismatch, congestion trends, routing stability, single points of failure and dependencies, judged for each VRF
 - **External OSPF defaults.** Filter stored external advertisements to `0.0.0.0/0`
   and `::/0`, grouped by process and Type 5/7 metric type, with advertiser counts
   and when each was last observed.
@@ -317,14 +347,17 @@ advertised, not as installed forwarding state.
 ### Administration
 
 - Enterprise sign-on with OpenID Connect, LDAP / Active Directory and SAML 2.0;
-  SCIM 2.0 user provisioning and TOTP two-factor authentication for local accounts
+  SCIM 2.0 user provisioning and TOTP two-factor authentication for local and
+  directory accounts
 - Role-based access control (admin, engineer, operator)
 - Browser-based SSH/Telnet terminal with admin-enabled session recording,
   encrypted at rest on standard package installations, and audit logging
 - Alert rules with Slack, Teams, email, and webhook notifications
 - Maintenance windows for scheduled alert suppression
 - SNMP credential profiles with per-network overrides and fallback credentials
-- Backup/restore, audit logging, encrypted credential storage, license management
+- Database backup and restore that is whole or not at all: a file is checked in full
+  before the database is touched
+- Audit logging, encrypted credential storage, license management
 - Update notification with a built-in check for newer releases
 
 Validate sign-in, role mapping and provisioning with your identity provider

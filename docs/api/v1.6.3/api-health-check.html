@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Health Check — Osprey API</title><style>body{font:16px/1.6 system-ui,sans-serif;margin:0;color:#202938;background:#fafbfd}main{max-width:1000px;margin:auto;padding:24px}a{color:#1358aa}h1,h2,h3,h4{scroll-margin-top:24px}pre{overflow:auto;background:#edf0f5;padding:16px}table{display:block;overflow:auto;border-collapse:collapse}td,th{padding:8px;border:1px solid #cbd2dd;text-align:left}code{overflow-wrap:anywhere}nav{margin-bottom:24px}</style><main><nav><a href="index.html">API reference</a> · <a href="openapi.json">OpenAPI JSON</a> · <a href="agent-catalog.json">Agent catalogue</a> · <a href="openapi-manage.json">Manage OpenAPI</a> · <a href="agent-guide.html">Agent guide</a></nav><h3 id="health-check">Health Check</h3><pre><code>GET /api/v1/health
+</code></pre>
+<p>Performs deep health checks against PostgreSQL, NATS, and backend service heartbeats. Returns component-level status.</p>
+<p><strong>Components:</strong></p>
+<ul>
+<li><code>database</code> — PostgreSQL ping (includes <code>latency_ms</code>). <code>degraded</code> with a <code>reason</code> when it answers but its schema is not the one this version needs, because a migration did not run or failed halfway, or when its clock is more than a minute off that of Osprey (from 1.6.0); answers can then be wrong, and the overall status is <code>degraded</code></li>
+<li><code>nats</code> — NATS connection status</li>
+<li><code>engine</code> — Engine process heartbeat (includes <code>last_heartbeat_seconds_ago</code>)</li>
+<li><code>collector-manager</code> — Collector-Manager process heartbeat (includes <code>last_heartbeat_seconds_ago</code>)</li>
+<li><code>snmp-poller</code> — SNMP Poller process heartbeat (includes <code>last_heartbeat_seconds_ago</code>)</li>
+<li><code>bmp-server</code> — BMP server process heartbeat (includes <code>last_heartbeat_seconds_ago</code>)</li>
+</ul>
+<p>Heartbeat statuses: <code>ok</code> (last seen &lt;45s), <code>degraded</code> (45–120s), <code>unhealthy</code> (&gt;120s or never seen). Engine is critical — unhealthy engine degrades overall status.</p>
+<p><strong>Response (all healthy):</strong> <code>200 OK</code></p>
+<pre><code class="language-json">{
+  &quot;status&quot;: &quot;ok&quot;,
+  &quot;components&quot;: {
+    &quot;database&quot;: {
+      &quot;status&quot;: &quot;ok&quot;,
+      &quot;latency_ms&quot;: 2
+    },
+    &quot;nats&quot;: {
+      &quot;status&quot;: &quot;ok&quot;
+    },
+    &quot;engine&quot;: {
+      &quot;status&quot;: &quot;ok&quot;,
+      &quot;last_heartbeat_seconds_ago&quot;: 12
+    },
+    &quot;collector-manager&quot;: {
+      &quot;status&quot;: &quot;ok&quot;,
+      &quot;last_heartbeat_seconds_ago&quot;: 8
+    },
+    &quot;snmp-poller&quot;: {
+      &quot;status&quot;: &quot;ok&quot;,
+      &quot;last_heartbeat_seconds_ago&quot;: 3
+    },
+    &quot;bmp-server&quot;: {
+      &quot;status&quot;: &quot;ok&quot;,
+      &quot;last_heartbeat_seconds_ago&quot;: 6
+    }
+  }
+}
+</code></pre>
+<p><strong>Response (degraded):</strong> <code>503 Service Unavailable</code></p>
+<pre><code class="language-json">{
+  &quot;status&quot;: &quot;degraded&quot;,
+  &quot;components&quot;: {
+    &quot;database&quot;: {
+      &quot;status&quot;: &quot;ok&quot;,
+      &quot;latency_ms&quot;: 1
+    },
+    &quot;nats&quot;: {
+      &quot;status&quot;: &quot;ok&quot;
+    },
+    &quot;engine&quot;: {
+      &quot;status&quot;: &quot;unhealthy&quot;
+    },
+    &quot;collector-manager&quot;: {
+      &quot;status&quot;: &quot;ok&quot;,
+      &quot;last_heartbeat_seconds_ago&quot;: 5
+    },
+    &quot;snmp-poller&quot;: {
+      &quot;status&quot;: &quot;ok&quot;,
+      &quot;last_heartbeat_seconds_ago&quot;: 10
+    },
+    &quot;bmp-server&quot;: {
+      &quot;status&quot;: &quot;stopped&quot;,
+      &quot;reason&quot;: &quot;no BMP targets&quot;
+    }
+  }
+}
+</code></pre>
+<p>Returns <code>503</code> when the database does not answer, NATS is not connected or the engine is <code>unhealthy</code>, and <code>200</code> otherwise: an unhealthy collector-manager, snmp-poller or bmp-server shows in its component while <code>status</code> stays <code>ok</code>. The snmp-poller is <code>stopped</code>, with a <code>reason</code>, when no SNMP target is enabled; the bmp-server when no BMP target and no BGP-LS source is. The engine is <code>degraded</code> with a <code>reason</code> when it runs and cannot read its alert rules (from 1.6.0). The <code>latency_ms</code> field is included for database checks. The <code>last_heartbeat_seconds_ago</code> field is included for heartbeat-based services when at least one heartbeat has been received.</p>
+<p>What <code>ok</code> does not say: that observations are current. Which sources record an area or AS, and how old their data is, is read from <code>/observations/coverage</code>. This endpoint is not part of the OpenAPI subset: it describes the installation&#39;s own processes, for monitoring probes; <code>/version</code> is the published check that the API answers.</p>
+</main></html>

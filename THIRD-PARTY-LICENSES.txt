@@ -16,6 +16,33 @@
 ================================================================================
 
 --------------------------------------------------------------------------------
+  code.dny.dev/ssrf v0.3.0
+  License: MIT
+--------------------------------------------------------------------------------
+
+// MIT License
+//
+// Copyright (c) 2022 Daniele Sluijters
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+--------------------------------------------------------------------------------
   github.com/Azure/go-ntlmssp v0.1.1
   License: MIT
 --------------------------------------------------------------------------------
@@ -388,7 +415,7 @@ This product includes software developed at CoreOS, Inc.
 (http://www.coreos.com/).
 
 --------------------------------------------------------------------------------
-  github.com/crewjam/saml v0.6.3
+  github.com/crewjam/saml v0.6.5
   License: BSD-2-Clause
 --------------------------------------------------------------------------------
 
@@ -940,7 +967,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-  github.com/jackc/pgx/v5 v5.13.0
+  github.com/jackc/pgx/v5 v5.14.0
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -2240,7 +2267,7 @@ Apache License
    limitations under the License.
 
 --------------------------------------------------------------------------------
-  github.com/pandatix/go-abnf v0.5.5
+  github.com/pandatix/go-abnf v0.6.0
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -2925,7 +2952,7 @@ This product includes software developed at
 SoundCloud Ltd. (http://soundcloud.com/).
 
 --------------------------------------------------------------------------------
-  github.com/prometheus/common v0.74.0
+  github.com/prometheus/common v0.75.0
   License: Apache-2.0
 --------------------------------------------------------------------------------
 
@@ -5295,7 +5322,7 @@ MIT License
     SOFTWARE
 
 --------------------------------------------------------------------------------
-  @vitejs/plugin-react 6.3.1
+  @vitejs/plugin-react 6.4.0
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -5468,7 +5495,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 --------------------------------------------------------------------------------
-  marked 18.4.2
+  marked 18.4.4
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -5606,7 +5633,7 @@ If the Work includes a "NOTICE" text file as part of its distribution, then any 
 END OF TERMS AND CONDITIONS
 
 --------------------------------------------------------------------------------
-  vite 8.4.4
+  vite 8.4.6
   License: MIT
 --------------------------------------------------------------------------------
 
@@ -6770,7 +6797,7 @@ Repository: https://github.com/lodash/lodash
 ## magic-string
 License: MIT
 By: Rich Harris
-Repository: https://github.com/Rich-Harris/magic-string
+Repository: https://github.com/made-in-common/magic-string
 
 > Copyright 2018 Rich Harris
 > 
